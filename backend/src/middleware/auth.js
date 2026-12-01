@@ -26,23 +26,59 @@ function requirePortalId(req, res, next) {
     return res.status(400).json({ error: 'Invalid portal ID format' });
   }
 
-  // In production, verify access. Allow bootstrap endpoints (login, test-gateway, settings GET)
-  // so the admin panel can configure the gateway for the first time.
-  if (process.env.NODE_ENV === 'production') {
-    const isBootstrap = req.path === '/login' || req.path === '/test-gateway' || req.path === '/sync' || req.path === '/logout' || (req.method === 'GET');
-    if (!isBootstrap) {
-      const oauthTokens = require('../models/oauth-token');
-      const settings = require('../models/settings');
-      const tokens = oauthTokens.getTokens(portalId);
-      const savedSettings = settings.getSettings(portalId);
-      if (!tokens && !savedSettings) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
-    }
+  // 2026-12-01 08:31 +03: production needs a signed session for THIS portal on every method (#1958).
+  // Before, a portal id alone was enough: GET was open to all, and any installed portal id unlocked
+  // send, login, logout and log delete. The session cookie is set only by the OAuth callback.
+  if (process.env.NODE_ENV === 'production' && readSession(req) !== String(portalId)) {
+    return res.status(401).json({ error: 'Authentication required', login: '/api/oauth/install' });
   }
 
   req.portalId = portalId;
   next();
+}
+
+// 2026-12-01 08:31 +03: signed portal session (cookie kwt_hs), key derived from the HubSpot client
+// secret so no new server setting is needed (#1958).
+const SESSION_COOKIE = 'kwt_hs';
+const SESSION_DAYS = 7;
+
+function sessionKey() {
+  const secret = process.env.HUBSPOT_CLIENT_SECRET || '';
+  return secret ? crypto.createHmac('sha256', secret).update('kwtsms-admin-session-v1').digest() : null;
+}
+
+function sign(payload, key) {
+  return crypto.createHmac('sha256', key).update(payload).digest('base64url');
+}
+
+/** Cookie value "<portalId>.<expiry ms>.<hmac>" for a portal that just finished OAuth. */
+function makeSession(portalId, now = Date.now()) {
+  const key = sessionKey();
+  if (!key) return null;
+  const payload = `${portalId}.${now + SESSION_DAYS * 86400000}`;
+  return `${payload}.${sign(payload, key)}`;
+}
+
+/** Set-Cookie header value for makeSession(). */
+function sessionCookie(portalId) {
+  const v = makeSession(portalId);
+  return v ? `${SESSION_COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}` : null;
+}
+
+/** The portal id of a valid, unexpired session cookie, or null. */
+function readSession(req, now = Date.now()) {
+  const key = sessionKey();
+  if (!key) return null;
+  const m = String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
+  if (!m) return null;
+  const parts = m[1].split('.');
+  if (parts.length !== 3) return null;
+  const [pid, exp, mac] = parts;
+  const want = Buffer.from(sign(`${pid}.${exp}`, key));
+  const got = Buffer.from(mac);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+  if (!(Number(exp) > now)) return null;
+  return pid;
 }
 
 /**
@@ -117,4 +153,4 @@ function verifyHubSpotSignature(req, res, next) {
   }
 }
 
-module.exports = { requirePortalId, verifyHubSpotSignature };
+module.exports = { requirePortalId, verifyHubSpotSignature, makeSession, sessionCookie, readSession };

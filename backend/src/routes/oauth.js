@@ -80,8 +80,11 @@ router.get('/callback', async (req, res) => {
       settings.upsertSettings(portalId, { test_mode: true });
     }
 
-    // Redirect to app settings page
-    res.redirect(`https://app.hubspot.com/integrations-settings/${portalId}/installed`);
+    // 2026-12-01 08:31 +03: OAuth proves the user installed the app in this portal: give the browser a
+    // signed session for it and open our settings page (the API now refuses calls without it), #1958.
+    const cookie = require('../middleware/auth').sessionCookie(portalId);
+    if (cookie) res.setHeader('Set-Cookie', cookie);
+    res.redirect(`/admin.html?portalId=${encodeURIComponent(portalId)}`);
   } catch (err) {
     console.error('OAuth callback error:', err.message);
     res.status(500).json({ error: 'Authentication failed' });

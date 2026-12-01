@@ -331,6 +331,8 @@
       ...rest,
       headers: { 'Content-Type': 'application/json', ...extraHeaders }
     });
+    // 2026-12-01 08:31 +03: no or expired session: sign in again through HubSpot (#1958)
+    if (res.status === 401) { window.location.href = '/api/oauth/install'; return {}; }
     return res.json();
   }
 
