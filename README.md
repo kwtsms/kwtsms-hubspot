@@ -34,7 +34,7 @@ Send one-way A2P SMS messages to your HubSpot contacts when CRM events occur, su
 ## Requirements
 
 - HubSpot CRM account (any tier)
-- kwtSMS account with API access ([Sign up](https://www.kwtsms.com))
+- kwtSMS account with API access ([Sign up](https://www.kwtsms.com/cportal/signup/?utm_source=hubspot&utm_medium=readme&utm_campaign=integrations))
 - A registered Sender ID on your kwtSMS account
 
 ## Installation
