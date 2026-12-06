@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 2026-12-06 09:33 +03: public landing page hosted by us, follows the visitor's OS light/dark setting, #2225 -->
+  <meta name="color-scheme" content="light dark">
   <title>kwtSMS for HubSpot - SMS Notifications for HubSpot CRM</title>
   <meta name="description" content="Send SMS notifications to your HubSpot contacts via kwtSMS gateway. Workflow actions, CRM cards, Arabic and English support.">
   <link rel="icon" href="https://www.kwtsms.com/images/apple-icon-57x57.png">
@@ -24,6 +26,21 @@
       --radius: 10px;
       --shadow: 0 1px 3px rgba(0,0,0,0.05);
       --shadow-lg: 0 4px 16px rgba(0,0,0,0.07);
+      /* 2026-12-06 09:33 +03: tokens for the remaining literals (cards, nav, white text on orange, glow), #2225 */
+      --surface: #ffffff;
+      --nav-bg: rgba(255,255,255,0.95);
+      --on-primary: #fff; /* white on brand orange: same in both modes */
+      --primary-glow: rgba(255,162,0,0.3);
+      color-scheme: light dark;
+    }
+    /* 2026-12-06 09:33 +03: dark values for the visitor's OS dark mode; light values above are the old look. Text contrast >= 4.5 checked, #2225 */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary-light: #2b2212; --accent-light: #14303c; --green: #4cc88a; --green-light: #12301f;
+        --text: #e4e5ea; --text-light: #a3a9b0; --bg: #14161a; --bg-alt: #1b1e24; --border: #2f343b;
+        --shadow: 0 1px 3px rgba(0,0,0,0.4); --shadow-lg: 0 4px 16px rgba(0,0,0,0.5);
+        --surface: #1f2229; --nav-bg: rgba(20,22,26,0.95);
+      }
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
@@ -41,7 +58,7 @@
       justify-content: space-between;
       padding: 14px 32px;
       border-bottom: 1px solid var(--border);
-      background: rgba(255,255,255,0.95);
+      background: var(--nav-bg);
       backdrop-filter: blur(8px);
       position: sticky;
       top: 0;
@@ -65,7 +82,7 @@
     .nav-cta {
       padding: 8px 22px !important;
       background: var(--primary);
-      color: #fff !important;
+      color: var(--on-primary) !important;
       border-radius: 6px;
       transition: background 0.2s !important;
     }
@@ -78,7 +95,7 @@
       align-items: center;
       text-align: center;
       padding: 72px 24px 56px;
-      background: linear-gradient(180deg, var(--primary-light) 0%, #fff 100%);
+      background: linear-gradient(180deg, var(--primary-light) 0%, var(--surface) 100%);
     }
     .hero-logo {
       /* 2026-11-18 16:39 +03: Boss 1338 overflow sweep: fixed 80px height made the logo wider than phones (page 465px at 390); cap height, keep ratio, never wider than the screen */
@@ -141,7 +158,7 @@
       gap: 8px;
       padding: 14px 32px;
       background: var(--primary);
-      color: #fff;
+      color: var(--on-primary);
       border: none;
       border-radius: 8px;
       font-size: 1rem;
@@ -154,14 +171,14 @@
     .btn-primary:hover {
       background: var(--primary-dark);
       transform: translateY(-1px);
-      box-shadow: 0 4px 14px rgba(255,162,0,0.3);
+      box-shadow: 0 4px 14px var(--primary-glow);
     }
     .btn-secondary {
       display: inline-flex;
       align-items: center;
       gap: 8px;
       padding: 14px 32px;
-      background: #fff;
+      background: var(--surface);
       color: var(--text);
       border: 2px solid var(--border);
       border-radius: 8px;
@@ -290,7 +307,7 @@
       display: flex;
       align-items: flex-start;
       gap: 16px;
-      background: #fff;
+      background: var(--surface);
       border: 2px solid var(--border);
       border-radius: var(--radius);
       padding: 24px;
@@ -325,7 +342,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      background: #fff;
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 13px 16px;
@@ -361,7 +378,7 @@
       height: 48px;
       border-radius: 50%;
       background: var(--primary);
-      color: #fff;
+      color: var(--on-primary);
       font-family: 'Montserrat', sans-serif;
       font-size: 1.1rem;
       font-weight: 800;
@@ -394,7 +411,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 1px;
-      color: #fff;
+      color: var(--on-primary);
       background: var(--primary);
       padding: 3px 12px;
       border-radius: 4px;

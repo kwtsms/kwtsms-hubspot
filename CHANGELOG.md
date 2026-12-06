@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - Unreleased
 
 ### Added
+- Admin page and landing page follow the visitor's light or dark setting (colour tokens, dark values). #2225 (2026-12-06 09:33 +03)
 - kwtSMS gateway integration.
 - HubSpot workflow action "Send SMS via kwtSMS" (English and Arabic).
 - CRM card with quick send and history.
