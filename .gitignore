@@ -57,3 +57,6 @@ playwright/.cache/
 coverage/
 .nyc_output/
 tmp/
+
+# 2026-12-06 10:51 +03: session handoff folder, never public (workspace tidy)
+.remember/
