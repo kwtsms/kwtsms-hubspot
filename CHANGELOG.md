@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - Unreleased
 
 ### Added
+- Error codes ERR034 to ERR037 (blocked proxy or VPN, daily international limit, emoji, HTTPS required) are reported with the right severity.
 - Optional HOST setting for the backend: HOST=127.0.0.1 keeps its port private behind a reverse proxy. Unset, it listens on all interfaces as before.
 - Admin page and landing page follow the visitor's light or dark setting (colour tokens, dark values).
 - Admin page works on phones.
