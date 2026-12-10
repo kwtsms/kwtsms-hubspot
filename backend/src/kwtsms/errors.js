@@ -46,7 +46,9 @@ const ERROR_SEVERITY = {
   ERR030: { severity: 'medium', action: 'delete_from_queue', retryable: false },
   ERR031: { severity: 'high', action: 'review_message_content', retryable: false },
   ERR032: { severity: 'high', action: 'review_message_content', retryable: false },
-  ERR033: { severity: 'high', action: 'contact_support', retryable: false }
+  ERR033: { severity: 'high', action: 'contact_support', retryable: false },
+  // 2026-12-10 10:21 +03: ERR037 added (live 2027-01-01), #466. Message text comes from the kwtsms library API_ERRORS.
+  ERR037: { severity: 'high', action: 'use_https', retryable: false }
 };
 
 /**
