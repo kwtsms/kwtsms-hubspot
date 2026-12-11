@@ -90,11 +90,15 @@ app.use(errorHandler);
 async function start() {
   await initDatabase();
 
-  app.listen(PORT, () => {
-    console.log(`kwtSMS HubSpot backend running on port ${PORT}`);
+  // HOST=127.0.0.1 keeps the port private behind a reverse proxy; unset = all interfaces (as before)
+  const HOST = process.env.HOST;
+  const onListen = () => {
+    console.log(`kwtSMS HubSpot backend running on ${HOST || 'all interfaces'}, port ${PORT}`);
     console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
     startDailySync();
-  });
+  };
+  if (HOST) app.listen(PORT, HOST, onListen);
+  else app.listen(PORT, onListen);
 }
 
 start().catch(err => {
