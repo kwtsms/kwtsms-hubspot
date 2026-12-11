@@ -7,8 +7,20 @@
  *   - ../middleware/auth.js: token validation
  */
 
+const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
+
+// OAuth state (RFC 6749 10.12): a random value in a short-lived cookie, echoed by HubSpot and checked on the callback,
+// so a callback started by someone else's link is refused.
+const STATE_COOKIE = 'kwtsms_oauth_state';
+
+function stateMatches(req) {
+  const m = String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${STATE_COOKIE}=([a-f0-9]{32})(?:;|$)`));
+  const got = Buffer.from(String(req.query.state || ''));
+  const want = Buffer.from(m ? m[1] : '');
+  return want.length === 32 && got.length === want.length && crypto.timingSafeEqual(got, want);
+}
 
 const CLIENT_ID = process.env.HUBSPOT_CLIENT_ID;
 const CLIENT_SECRET = process.env.HUBSPOT_CLIENT_SECRET;
@@ -29,10 +41,14 @@ router.get('/install', (req, res) => {
     return res.status(500).json({ error: 'OAuth not configured' });
   }
 
+  const state = crypto.randomBytes(16).toString('hex');
+  res.setHeader('Set-Cookie', `${STATE_COOKIE}=${state}; Path=/api/oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
+
   const authUrl = `https://app.hubspot.com/oauth/authorize`
     + `?client_id=${encodeURIComponent(CLIENT_ID)}`
     + `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`
-    + `&scope=${encodeURIComponent(SCOPES)}`;
+    + `&scope=${encodeURIComponent(SCOPES)}`
+    + `&state=${state}`;
 
   res.redirect(authUrl);
 });
@@ -46,6 +62,12 @@ router.get('/callback', async (req, res) => {
 
   if (!code) {
     return res.status(400).json({ error: 'Authorization code missing' });
+  }
+
+  const stateOk = stateMatches(req);
+  res.setHeader('Set-Cookie', `${STATE_COOKIE}=; Path=/api/oauth; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+  if (!stateOk) {
+    return res.status(400).json({ error: 'Install link expired or not started here. Start again from the Install button.' });
   }
 
   if (!CLIENT_ID || !CLIENT_SECRET) {
@@ -83,7 +105,7 @@ router.get('/callback', async (req, res) => {
     // 2026-12-01 08:31 +03: OAuth proves the user installed the app in this portal: give the browser a
     // signed session for it and open our settings page (the API now refuses calls without it), #1958.
     const cookie = require('../middleware/auth').sessionCookie(portalId);
-    if (cookie) res.setHeader('Set-Cookie', cookie);
+    if (cookie) res.append('Set-Cookie', cookie); // next to the cleared state cookie
     res.redirect(`/admin.html?portalId=${encodeURIComponent(portalId)}`);
   } catch (err) {
     console.error('OAuth callback error:', err.message);
