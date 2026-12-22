@@ -22,7 +22,7 @@
  *   - logger.js: activity logging
  */
 
-const { KwtSMS } = require('kwtsms');
+const { KwtSMS, maskPhone } = require('kwtsms');
 // 2026-11-05 14:59 +03: app token for the User-Agent, #939.
 const { APP_NAME } = require('../kwtsms/app-name');
 const { verifyPhone, checkCoverage, deduplicateNumbers } = require('../kwtsms/verify');
@@ -88,7 +88,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
         const retryResult = verifyPhone(withCC);
         if (retryResult.valid && retryResult.countryCode) {
           result = retryResult;
-          logger.debug('sms-engine.send', `Prepended default country code +${defaultCC} to ${normalized}`);
+          logger.debug('sms-engine.send', `Prepended default country code +${defaultCC} to ${maskPhone(normalized)}`);
         }
       }
     }
@@ -97,7 +97,8 @@ async function send(portalId, recipients, message, senderId, options = {}) {
       verified.push(result);
     } else {
       rejected.push({ phone: raw, reason: result.reason });
-      logger.info('sms-engine.send', `Rejected invalid number: ${result.reason}`, { phone: raw });
+      // The reason text can quote the number as typed, so it stays out of the log.
+      logger.info('sms-engine.send', 'Rejected invalid number', { phone: maskPhone(String(raw).replace(/\D/g, '')) });
     }
   }
 
@@ -110,7 +111,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
     } else {
       rejected.push({ phone: v.normalized, reason: cov.reason });
       logger.info('sms-engine.send', `Skipped uncovered country: ${cov.reason}`, {
-        phone: v.normalized,
+        phone: maskPhone(v.normalized),
         countryCode: cov.countryCode
       });
     }
