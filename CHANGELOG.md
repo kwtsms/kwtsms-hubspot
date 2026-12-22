@@ -19,5 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard and help page.
 - Integration name and version sent with requests.
 
+### Fixed
+- Bug fixes.
+
 ### Security
 - Security fix.

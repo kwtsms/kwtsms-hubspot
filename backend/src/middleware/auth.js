@@ -81,76 +81,48 @@ function readSession(req, now = Date.now()) {
   return pid;
 }
 
+/** Constant-time string comparison. */
+function sameText(a, b) {
+  const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
 /**
- * Middleware: verify HubSpot request signature (v3).
- * HubSpot signs workflow action callbacks with X-HubSpot-Signature-v3.
- * See: https://developers.hubspot.com/docs/api/webhooks#request-signatures
+ * Middleware: accept only requests signed by HubSpot.
+ * v3: base64 HMAC SHA-256 of method + URL + body + timestamp, at most 5 minutes old.
+ * v2: hex SHA-256 of client secret + method + URL + body (what custom workflow actions send).
+ * See: https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/request-validation
  *
- * In development mode, signature verification is skipped if CLIENT_SECRET is not set.
+ * Needs req.rawBody (set in index.js). Without a client secret, requests pass only outside production.
  */
 function verifyHubSpotSignature(req, res, next) {
-  const clientSecret = process.env.HUBSPOT_CLIENT_SECRET;
-
-  // Skip verification in dev if no secret configured
-  if (!clientSecret) {
-    if (process.env.NODE_ENV === 'production') {
-      console.error('HUBSPOT_CLIENT_SECRET not set in production, rejecting request');
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-    return next();
+  const secret = process.env.HUBSPOT_CLIENT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV !== 'production') return next();
+    console.error('HUBSPOT_CLIENT_SECRET not set in production, rejecting request');
+    return res.status(401).json({ error: 'Authentication required' });
   }
 
-  const signatureHeader = req.headers['x-hubspot-signature-v3'] || req.headers['x-hubspot-signature'];
+  const body = req.rawBody ? req.rawBody.toString('utf8') : '';
+  // Behind a proxy the app sees http, HubSpot signed the public https address
+  const origins = new Set([`https://${req.get('host')}`, `${req.protocol}://${req.get('host')}`]);
+  if (process.env.BASE_URL) origins.add(process.env.BASE_URL.replace(/\/+$/, ''));
+  const sources = [...origins].map(o => `${req.method}${o}${req.originalUrl}${body}`);
+
+  const v3 = req.headers['x-hubspot-signature-v3'];
   const timestamp = req.headers['x-hubspot-request-timestamp'];
-
-  if (!signatureHeader) {
-    // No signature header means request is not from HubSpot
-    // Allow in dev for manual testing, reject in production
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
+  const fresh = /^\d+$/.test(timestamp || '') && Math.abs(Date.now() - Number(timestamp)) <= 5 * 60 * 1000;
+  if (v3 && fresh && sources.some(s =>
+    sameText(crypto.createHmac('sha256', secret).update(s + timestamp).digest('base64'), v3))) {
     return next();
   }
 
-  // Reject requests older than 5 minutes to prevent replay attacks
-  if (timestamp) {
-    const requestTime = parseInt(timestamp, 10);
-    const now = Date.now();
-    if (Math.abs(now - requestTime) > 5 * 60 * 1000) {
-      return res.status(401).json({ error: 'Request expired' });
-    }
+  const v2 = req.headers['x-hubspot-signature'];
+  if (v2 && sources.some(s => sameText(crypto.createHash('sha256').update(secret + s).digest('hex'), v2))) {
+    return next();
   }
 
-  // v3 signature: HMAC SHA-256 of (method + url + body + timestamp)
-  try {
-    const rawBody = JSON.stringify(req.body);
-    const sourceString = `POST${req.protocol}://${req.get('host')}${req.originalUrl}${rawBody}${timestamp || ''}`;
-    const hash = crypto.createHmac('sha256', clientSecret).update(sourceString).digest('base64');
-
-    if (hash === signatureHeader) {
-      return next();
-    }
-
-    // Try v1 signature format as fallback: SHA-256 of (clientSecret + body)
-    const v1Source = clientSecret + rawBody;
-    const v1Hash = crypto.createHash('sha256').update(v1Source).digest('hex');
-    if (v1Hash === signatureHeader) {
-      return next();
-    }
-
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(401).json({ error: 'Invalid signature' });
-    }
-    // In dev, warn but allow
-    console.warn('HubSpot signature mismatch (dev mode, allowing)');
-    next();
-  } catch (err) {
-    console.error('Signature verification error:', err.message);
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-    next();
-  }
+  return res.status(401).json({ error: 'Authentication required' });
 }
 
 module.exports = { requirePortalId, verifyHubSpotSignature, makeSession, sessionCookie, readSession };

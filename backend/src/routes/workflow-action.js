@@ -18,6 +18,10 @@ const { getContactProperty } = require('../services/hubspot');
 // Apply HubSpot signature verification to all workflow action routes
 router.use(verifyHubSpotSignature);
 
+// HubSpot repeats a call when our answer is late; the same callbackId must not send twice
+const done = new Map();
+const MAX_DONE = 5000;
+
 /**
  * POST /api/workflow-action/send-sms
  * Called by HubSpot when a workflow with "Send SMS via kwtSMS" action executes.
@@ -73,10 +77,19 @@ router.post('/send-sms', async (req, res) => {
     const contactId = String(payload.object?.objectId || '');
 
     // Send SMS through the engine
-    const result = await send(portalId, phone, message, senderId, {
-      source: 'workflow_action',
-      contactId
-    });
+    const key = payload.callbackId ? `${portalId}:${payload.callbackId}` : null;
+    let sending = key && done.get(key);
+    if (!sending) {
+      sending = send(portalId, phone, message, senderId, {
+        source: 'workflow_action',
+        contactId
+      });
+      if (key) {
+        done.set(key, sending);
+        if (done.size > MAX_DONE) done.delete(done.keys().next().value);
+      }
+    }
+    const result = await sending;
 
     // Return result to HubSpot workflow
     res.status(200).json({

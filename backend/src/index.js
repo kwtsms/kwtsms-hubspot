@@ -39,7 +39,7 @@ if (process.env.NODE_ENV !== 'production') {
 app.use(cors({
   origin(origin, callback) {
     if (!origin) return callback(null, true);
-    if (allowedOrigins.some(o => origin.startsWith(o))) return callback(null, true);
+    if (allowedOrigins.includes(origin)) return callback(null, true);
     callback(null, false);
   },
   credentials: true
@@ -58,7 +58,8 @@ app.use(helmet({
   }
 }));
 
-app.use(express.json({ limit: '1mb' }));
+// The raw body is kept for the HubSpot signature check
+app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use(sanitizeMiddleware);
 
 // Serve landing page and admin UI
