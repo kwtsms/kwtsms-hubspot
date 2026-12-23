@@ -14,6 +14,7 @@ const router = express.Router();
 const { send } = require('../services/sms-engine');
 const { verifyHubSpotSignature } = require('../middleware/auth');
 const { getContactProperty } = require('../services/hubspot');
+const callbacks = require('../models/workflow-callbacks');
 
 // Apply HubSpot signature verification to all workflow action routes
 router.use(verifyHubSpotSignature);
@@ -80,10 +81,24 @@ router.post('/send-sms', async (req, res) => {
     const key = payload.callbackId ? `${portalId}:${payload.callbackId}` : null;
     let sending = key && done.get(key);
     if (!sending) {
-      sending = send(portalId, phone, message, senderId, {
-        source: 'workflow_action',
-        contactId
-      });
+      // The database remembers the call across restarts
+      const seen = key && callbacks.find(key);
+      if (seen) {
+        sending = Promise.resolve(seen.result || {
+          success: false,
+          unconfirmed: true,
+          error: 'The send could not be confirmed. Check the SMS log or your kwtSMS account before sending again.'
+        });
+      } else {
+        if (key) callbacks.claim(key);
+        sending = send(portalId, phone, message, senderId, {
+          source: 'workflow_action',
+          contactId
+        }).then(r => {
+          if (key) callbacks.finish(key, r);
+          return r;
+        });
+      }
       if (key) {
         done.set(key, sending);
         if (done.size > MAX_DONE) done.delete(done.keys().next().value);
@@ -94,7 +109,7 @@ router.post('/send-sms', async (req, res) => {
     // Return result to HubSpot workflow
     res.status(200).json({
       outputFields: {
-        status: result.success ? 'sent' : 'failed',
+        status: result.success ? 'sent' : result.unconfirmed ? 'unconfirmed' : 'failed',
         msgId: result.msgId || '',
         error: result.error || '',
         pointsCharged: result.pointsCharged || 0

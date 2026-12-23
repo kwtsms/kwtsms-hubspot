@@ -32,6 +32,9 @@ const { getSettings, updateBalance, upsertSettings, updateSenderIds, updateCover
 const smsLog = require('../models/sms-log');
 const { createLogger } = require('./logger');
 
+const BATCH_SIZE = 200; // numbers per request in the kwtsms library
+const UNCONFIRMED_TEXT = 'The send could not be confirmed. Check the SMS log or your kwtSMS account before sending again.';
+
 /**
  * Send SMS to one or more recipients through the full validation pipeline.
  *
@@ -192,7 +195,55 @@ async function send(portalId, recipients, message, senderId, options = {}) {
     pages: msgInfo.pageCount
   });
 
-  const result = await sms.send(unique, cleaned);
+  let result;
+  try {
+    result = await sms.send(unique, cleaned);
+  } catch (err) {
+    result = { result: 'ERROR', code: 'UNKNOWN_OUTCOME', description: err.message };
+  }
+
+  // A batch is refused (ERRxxx) or never reached kwtSMS (NETWORK); anything else but OK may have been sent
+  const codes = unique.map((_, i) => {
+    if (!result.bulk) return result.result === 'OK' ? null : (result.code || 'UNKNOWN_OUTCOME');
+    const failed = result.errors.find(e => e.batch === Math.floor(i / BATCH_SIZE) + 1);
+    return failed ? failed.code : null;
+  });
+  const isUnknown = code => code !== null && code !== 'NETWORK' && !/^ERR\d{3}$/.test(code);
+
+  if (codes.some(isUnknown)) {
+    const balance = result['balance-after'];
+    if (balance != null) updateBalance(portalId, balance);
+
+    unique.forEach((phone, i) => {
+      smsLog.createLog({
+        hubspot_portal_id: portalId,
+        hubspot_contact_id: contactId,
+        recipient_phone: phone,
+        message_text: cleaned,
+        sender_id: senderId || settings.sender_id,
+        source,
+        test_mode: settings.test_mode,
+        status: codes[i] === null ? 'sent' : isUnknown(codes[i]) ? 'unconfirmed' : 'failed',
+        kwtsms_error_code: codes[i],
+        kwtsms_error_desc: codes[i] === null ? null : result.description,
+        points_charged: i === 0 ? result['points-charged'] || 0 : 0,
+        balance_after: balance,
+        api_response_raw: result
+      });
+    });
+
+    logger.error('sms-engine.send', `Send not confirmed: ${result.description}`, { recipients: unique.length });
+
+    return {
+      success: false,
+      unconfirmed: true,
+      error: UNCONFIRMED_TEXT,
+      errorCode: 'UNKNOWN_OUTCOME',
+      sent: codes.filter(c => c === null).length,
+      rejected,
+      duplicatesRemoved: duplicateCount
+    };
+  }
 
   // 11. Process result and create log entries
   if (result.result === 'OK' || result.result === 'PARTIAL') {
