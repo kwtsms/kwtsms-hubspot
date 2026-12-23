@@ -66,7 +66,8 @@ const { APP_NAME } = require('../kwtsms/app-name');
     const { cleanMessage } = require('../kwtsms/clean');
     const { verifyPhone } = require('../kwtsms/verify');
 
-    const verification = verifyPhone(phone);
+    const { addCountryCode } = require('../kwtsms/normalize');
+    const verification = verifyPhone(addCountryCode(phone, settings.default_country_code));
     if (!verification.valid) {
       return res.status(400).json({ error: verification.reason });
     }

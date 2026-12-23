@@ -26,6 +26,7 @@ const { KwtSMS, maskPhone } = require('kwtsms');
 // 2026-11-05 14:59 +03: app token for the User-Agent, #939.
 const { APP_NAME } = require('../kwtsms/app-name');
 const { verifyPhone, checkCoverage, deduplicateNumbers } = require('../kwtsms/verify');
+const { addCountryCode } = require('../kwtsms/normalize');
 const { cleanMessage, getMessageInfo } = require('../kwtsms/clean');
 const { getErrorInfo, isBalanceError, isCriticalError } = require('../kwtsms/errors');
 const { getSettings, updateBalance, upsertSettings, updateSenderIds, updateCoverage } = require('../models/settings');
@@ -80,7 +81,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
   const rejected = [];
 
   for (let raw of rawNumbers) {
-    let result = verifyPhone(raw);
+    let result = verifyPhone(addCountryCode(raw, defaultCC));
 
     // If valid but no country code detected, or invalid, try prepending default CC
     if (defaultCC && (!result.countryCode || !result.valid)) {

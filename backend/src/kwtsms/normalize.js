@@ -18,7 +18,16 @@ const {
   COUNTRY_NAMES
 } = require('kwtsms');
 
+// A local number can start like a country code, so decide by length before validating.
+function addCountryCode(phone, defaultCC) {
+  if (typeof phone !== 'string' || phone.includes('@')) return phone;
+  const digits = normalizePhone(phone);
+  const maxLocal = defaultCC ? 9 : 8;
+  return digits && digits.length <= maxLocal ? (defaultCC || '965') + digits : phone;
+}
+
 module.exports = {
+  addCountryCode,
   normalizePhone,
   validatePhoneInput,
   validatePhoneFormat,
