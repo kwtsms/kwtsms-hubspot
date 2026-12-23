@@ -7,6 +7,7 @@
  *   - ../services/sms-engine.js: send orchestrator
  *   - ../middleware/auth.js: HubSpot signature verification
  *   - ../services/hubspot.js: HubSpot API helper
+ *   - ../services/send-once.js: a repeated call sends once
  */
 
 const express = require('express');
@@ -14,14 +15,40 @@ const router = express.Router();
 const { send } = require('../services/sms-engine');
 const { verifyHubSpotSignature } = require('../middleware/auth');
 const { getContactProperty } = require('../services/hubspot');
-const callbacks = require('../models/workflow-callbacks');
+const { sendOnce } = require('../services/send-once');
 
 // Apply HubSpot signature verification to all workflow action routes
 router.use(verifyHubSpotSignature);
 
-// HubSpot repeats a call when our answer is late; the same callbackId must not send twice
-const done = new Map();
-const MAX_DONE = 5000;
+// Certainly not sent and worth another try: no connection, queue full, same number again within 15 seconds
+const RETRY_CODES = new Set(['NETWORK', 'ERR013', 'ERR028']);
+const RETRY_AFTER_MS = 60 * 1000;
+const RETRY_FOR_MS = 60 * 60 * 1000; // HubSpot itself would repeat for up to 3 days, too late for an SMS
+const firstTry = new Map();
+const MAX_TRIES_KEPT = 5000;
+
+/** Workflow answer. HubSpot takes any 2xx as success unless hs_execution_state says otherwise. */
+function answer(res, status, { msgId = '', error = '', pointsCharged = 0 } = {}) {
+  res.status(200).json({
+    outputFields: {
+      status,
+      msgId: String(msgId),
+      error,
+      pointsCharged,
+      hs_execution_state: status === 'sent' ? 'SUCCESS' : 'FAIL_CONTINUE'
+    }
+  });
+}
+
+/** True while a failed send may be tried again by HubSpot. */
+function mayRetry(key, result) {
+  if (!key || result.success || result.unconfirmed || !RETRY_CODES.has(result.errorCode)) return false;
+  if (!firstTry.has(key)) {
+    firstTry.set(key, Date.now());
+    if (firstTry.size > MAX_TRIES_KEPT) firstTry.delete(firstTry.keys().next().value);
+  }
+  return Date.now() - firstTry.get(key) < RETRY_FOR_MS;
+}
 
 /**
  * POST /api/workflow-action/send-sms
@@ -62,21 +89,21 @@ router.post('/send-sms', async (req, res) => {
     if (!phone && inputFields.phone_property) {
       const contactId = String(payload.object?.objectId || '');
       if (contactId) {
-        const value = await getContactProperty(portalId, contactId, inputFields.phone_property);
-        if (value) phone = value;
+        try {
+          phone = await getContactProperty(portalId, contactId, inputFields.phone_property) || '';
+        } catch (err) {
+          console.error('Contact read failed:', err.message);
+          return answer(res, 'failed', { error: 'HubSpot did not give the contact phone number. Use the Phone number field of the action.' });
+        }
       }
     }
 
     if (!phone) {
-      return res.status(200).json({
-        outputFields: { status: 'skipped', reason: 'No phone number provided' }
-      });
+      return answer(res, 'skipped', { error: 'No phone number provided' });
     }
 
     if (!message) {
-      return res.status(200).json({
-        outputFields: { status: 'skipped', reason: 'No message provided' }
-      });
+      return answer(res, 'skipped', { error: 'No message provided' });
     }
 
     // Extract contact ID from enrolled object
@@ -84,54 +111,22 @@ router.post('/send-sms', async (req, res) => {
 
     // Send SMS through the engine
     const key = payload.callbackId ? `${portalId}:${payload.callbackId}` : null;
-    let sending = key && done.get(key);
-    if (!sending) {
-      // The database remembers the call across restarts
-      const seen = key && callbacks.find(key);
-      if (seen) {
-        sending = Promise.resolve(seen.result || {
-          success: false,
-          unconfirmed: true,
-          error: 'The send could not be confirmed. Check the SMS log or your kwtSMS account before sending again.'
-        });
-      } else {
-        if (key) callbacks.claim(key);
-        sending = send(portalId, phone, message, senderId, {
-          source: 'workflow_action',
-          contactId
-        }).then(r => {
-          if (!key) return r;
-          // Only a send that may have gone out blocks a repeat, so a corrected retry works
-          if (r.success || r.unconfirmed) {
-            callbacks.finish(key, r);
-          } else {
-            callbacks.release(key);
-            done.delete(key);
-          }
-          return r;
-        });
-      }
-      if (key) {
-        done.set(key, sending);
-        if (done.size > MAX_DONE) done.delete(done.keys().next().value);
-      }
-    }
-    const result = await sending;
+    const result = await sendOnce(key, () => send(portalId, phone, message, senderId, {
+      source: 'workflow_action',
+      contactId
+    }));
 
-    // Return result to HubSpot workflow
-    res.status(200).json({
-      outputFields: {
-        status: result.success ? 'sent' : result.unconfirmed ? 'unconfirmed' : 'failed',
-        msgId: result.msgId || '',
-        error: result.error || '',
-        pointsCharged: result.pointsCharged || 0
-      }
-    });
+    if (mayRetry(key, result)) {
+      // HubSpot reads this Retry-After in milliseconds
+      return res.status(429).set('Retry-After', String(RETRY_AFTER_MS)).json({ error: result.error });
+    }
+    firstTry.delete(key);
+
+    const id = Array.isArray(result.msgId) ? result.msgId.join(',') : result.msgId;
+    answer(res, result.success ? 'sent' : result.unconfirmed ? 'unconfirmed' : 'failed', { ...result, msgId: id || '' });
   } catch (err) {
     console.error('Workflow action error:', err.message);
-    res.status(200).json({
-      outputFields: { status: 'error', error: 'Internal error processing SMS' }
-    });
+    answer(res, 'error', { error: 'Internal error processing SMS' });
   }
 });
 

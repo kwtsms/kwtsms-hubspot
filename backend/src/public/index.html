@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- 2026-12-06 09:33 +03: public landing page hosted by us, follows the visitor's OS light/dark setting, #2225 -->
   <meta name="color-scheme" content="light dark">
-  <title>kwtSMS for HubSpot - SMS Notifications for HubSpot CRM</title>
+  <title>kwtSMS - SMS notifications, works with HubSpot</title>
   <meta name="description" content="Send SMS notifications to your HubSpot contacts via kwtSMS gateway. Workflow actions, CRM cards, Arabic and English support.">
   <link rel="icon" href="https://www.kwtsms.com/images/apple-icon-57x57.png">
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --primary: #FFA200;
@@ -499,7 +498,7 @@
     <img src="https://www.kwtsms.com/images/kwtsms_logo_60.png" alt="kwtSMS" class="hero-logo">
     <div class="badge"><span class="badge-dot"></span> Free HubSpot App</div>
     <h1 class="hero-title">SMS Notifications for <span class="hero-title-accent">HubSpot CRM</span></h1>
-    <p class="hero-sub">Connect your HubSpot CRM to the kwtSMS gateway. Send SMS when deals change, contacts are created, or workflows trigger, in Arabic and English, to customers in Kuwait and 220+ countries worldwide.</p>
+    <p class="hero-sub">Connect your HubSpot CRM to the kwtSMS gateway. Send SMS from contact-based workflows, in Arabic and English, to customers in Kuwait and 220+ countries worldwide.</p>
     <div class="hero-actions">
       <a href="#install" class="btn-primary">Install Free &rarr;</a>
       <a href="https://www.kwtsms.com" target="_blank" rel="noopener" class="btn-secondary">About kwtSMS</a>
@@ -529,14 +528,14 @@
           <div class="feature-icon">&#9993;</div>
           <h3 class="feature-title">Workflow Actions</h3>
         </div>
-        <p class="feature-desc">Add "Send SMS via kwtSMS" to any HubSpot workflow. Trigger on deal stage changes, new contacts, form submissions, and more.</p>
+        <p class="feature-desc">Add "Send SMS via kwtSMS" to any contact-based HubSpot workflow. Trigger on new contacts, form submissions, property changes, and more.</p>
       </div>
       <div class="feature">
         <div class="feature-header">
           <div class="feature-icon">&#1645;</div>
           <h3 class="feature-title">Arabic + English</h3>
         </div>
-        <p class="feature-desc">Full Arabic and English support in SMS content and workflow labels. RTL text handled correctly with proper character counting.</p>
+        <p class="feature-desc">Write the SMS in Arabic or English. An Arabic message has 70 characters per page, an English one 160.</p>
       </div>
       <div class="feature">
         <div class="feature-header">
@@ -557,14 +556,14 @@
           <div class="feature-icon">&#9783;</div>
           <h3 class="feature-title">Detailed SMS Logs</h3>
         </div>
-        <p class="feature-desc">Complete send history with delivery status, error codes, cost tracking. Filter by date, status, or source.</p>
+        <p class="feature-desc">Send history with time, phone number, message, credits used and send status.</p>
       </div>
       <div class="feature">
         <div class="feature-header">
           <div class="feature-icon">&#9878;</div>
           <h3 class="feature-title">Balance Monitoring</h3>
         </div>
-        <p class="feature-desc">Real-time SMS credit balance on the dashboard with daily auto-sync. Sender ID and coverage management included.</p>
+        <p class="feature-desc">SMS credit balance on the dashboard, updated after every send and once a day. Sender ID and coverage management included.</p>
       </div>
     </div>
   </section>
@@ -579,7 +578,7 @@
         <div class="recipient-icon recipient-icon-contact">&#128100;</div>
         <div>
           <h3 class="recipient-title">Contact SMS</h3>
-          <p class="recipient-desc">Deal updates, appointment reminders, status notifications, and custom messages sent directly to the contact's phone number.</p>
+          <p class="recipient-desc">Appointment reminders, status notifications, and custom messages sent directly to the contact's phone number.</p>
         </div>
       </div>
       <div class="recipient-card">
@@ -595,13 +594,11 @@
   <!-- Notification Events -->
   <section class="section section-center section-alt">
     <div class="section-label">Triggers</div>
-    <h2 class="section-title">Works with any HubSpot workflow trigger</h2>
+    <h2 class="section-title">Works with contact-based workflow triggers</h2>
     <div class="events">
-      <div class="event"><span class="event-dot"></span>Deal Stage Change<span class="event-label event-label-live">Live</span></div>
       <div class="event"><span class="event-dot"></span>New Contact Created<span class="event-label event-label-live">Live</span></div>
       <div class="event"><span class="event-dot"></span>Form Submission<span class="event-label event-label-live">Live</span></div>
       <div class="event"><span class="event-dot"></span>Manual Enrollment<span class="event-label event-label-live">Live</span></div>
-      <div class="event"><span class="event-dot"></span>Deal Won / Lost<span class="event-label event-label-live">Live</span></div>
       <div class="event"><span class="event-dot"></span>Contact Property Change<span class="event-label event-label-live">Live</span></div>
       <div class="event event-soon"><span class="event-dot-soon"></span>Ticket Status Change<span class="event-label event-label-soon">Soon</span></div>
       <div class="event event-soon"><span class="event-dot-soon"></span>Low Balance Alert<span class="event-label event-label-soon">Soon</span></div>
@@ -622,7 +619,7 @@
       <div class="step">
         <div class="step-number">2</div>
         <h3 class="step-title">Connect kwtSMS</h3>
-        <p class="step-desc">Enter your kwtSMS API credentials. The app verifies your account and loads sender IDs and coverage.</p>
+        <p class="step-desc">Enter your kwtSMS API credentials. The app verifies your account and loads sender IDs and coverage. Then turn on SMS Enabled.</p>
       </div>
       <div class="step">
         <div class="step-number">3</div>
@@ -632,7 +629,7 @@
       <div class="step">
         <div class="step-number">4</div>
         <h3 class="step-title">Start Sending</h3>
-        <p class="step-desc">Done. Every trigger fires the workflow and sends SMS to your contact automatically.</p>
+        <p class="step-desc">Test Mode is on at the start: messages are not delivered. Turn it off when you are ready to send.</p>
       </div>
     </div>
   </section>
@@ -689,7 +686,7 @@
         <img src="/screenshots/workflow-config.png" alt="kwtSMS workflow action configuration" style="width:100%;display:block">
       </div>
       <div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">
-        <div style="padding:14px 20px;font-family:'Montserrat',sans-serif;font-size:0.85rem;font-weight:700;background:var(--bg-alt);border-bottom:1px solid var(--border);text-align:center">Dashboard: gateway status, balance, SMS stats, and recent activity</div>
+        <div style="padding:14px 20px;font-family:'Montserrat',sans-serif;font-size:0.85rem;font-weight:700;background:var(--bg-alt);border-bottom:1px solid var(--border);text-align:center">Dashboard: gateway status, balance and SMS stats</div>
         <img src="/screenshots/dashboard.png" alt="kwtSMS dashboard" style="width:100%;display:block">
       </div>
       <div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">
@@ -697,7 +694,7 @@
         <img src="/screenshots/settings.png" alt="kwtSMS settings page" style="width:100%;display:block">
       </div>
       <div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">
-        <div style="padding:14px 20px;font-family:'Montserrat',sans-serif;font-size:0.85rem;font-weight:700;background:var(--bg-alt);border-bottom:1px solid var(--border);text-align:center">Logs: delivery status, recipient, message preview, and credits used</div>
+        <div style="padding:14px 20px;font-family:'Montserrat',sans-serif;font-size:0.85rem;font-weight:700;background:var(--bg-alt);border-bottom:1px solid var(--border);text-align:center">Logs: send status, recipient, message preview, and credits used</div>
         <img src="/screenshots/logs.png" alt="kwtSMS SMS logs" style="width:100%;display:block">
       </div>
     </div>
@@ -706,7 +703,7 @@
   <!-- Install CTA -->
   <section class="install" id="install">
     <h2 class="install-title">Ready to add SMS to your CRM?</h2>
-    <p class="install-sub">Install kwtSMS for HubSpot straight into your HubSpot account. It's free.</p>
+    <p class="install-sub">Install kwtSMS straight into your HubSpot account. It's free.</p>
     <div class="install-actions">
       <a href="/api/oauth/install" class="btn-primary">Install in HubSpot &rarr;</a>
       <a href="https://www.kwtsms.com" target="_blank" rel="noopener" class="btn-secondary">Sign up for kwtSMS</a>
@@ -720,7 +717,7 @@
       <a href="https://www.kwtsms.com/support.html" target="_blank" rel="noopener">Support</a>
       <a href="https://www.kwtsms.com/faq/" target="_blank" rel="noopener">FAQ</a>
     </div>
-    <p>kwtSMS for HubSpot is a free app by kwtSMS. You only pay for SMS credits through your kwtSMS account.</p>
+    <p>kwtSMS is a free app that works with HubSpot. You only pay for SMS credits through your kwtSMS account.</p>
   </footer>
 
 </body>

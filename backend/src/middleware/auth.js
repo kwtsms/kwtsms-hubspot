@@ -65,6 +65,11 @@ function sessionCookie(portalId) {
   return v ? `${SESSION_COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}` : null;
 }
 
+/** Set-Cookie header value that ends the session. */
+function clearSessionCookie() {
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
 /** The portal id of a valid, unexpired session cookie, or null. */
 function readSession(req, now = Date.now()) {
   const key = sessionKey();
@@ -142,4 +147,4 @@ function requireCardPortal(req, res, next) {
   next();
 }
 
-module.exports = { requireCardPortal, requirePortalId, verifyHubSpotSignature, makeSession, sessionCookie, readSession };
+module.exports = { requireCardPortal, requirePortalId, verifyHubSpotSignature, makeSession, sessionCookie, clearSessionCookie, readSession };

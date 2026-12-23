@@ -17,12 +17,15 @@ import {
   Divider,
   Badge,
   Alert,
+  Link,
   EmptyState,
   LoadingSpinner
 } from '@hubspot/ui-extensions';
 import { useState, useEffect } from 'react';
 
 const API = 'https://hspot.kwtsms.com/api/card/contact/';
+// Signs the user in through HubSpot, then opens the settings page
+const SETTINGS = 'https://hspot.kwtsms.com/api/oauth/install';
 
 // Main entry point
 hubspot.extend(({ context, actions }) => (
@@ -65,8 +68,10 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
 
   async function handleSend() {
     setSending(true);
+    // HubSpot repeats a lost request once: the same id sends one SMS
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
     try {
-      const res = await hubspot.fetch(`${url}/send`, { method: 'POST', timeout: 60000, body: { phone, message } });
+      const res = await hubspot.fetch(`${url}/send`, { method: 'POST', timeout: 60000, body: { phone, message, requestId } });
       const data = await res.json();
       if (data.success) {
         sendAlert({
@@ -92,7 +97,7 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
   if (loadError && !gateway) {
     return (
       <Alert title="Could not load the SMS panel" variant="danger">
-        Reload the page. If it stays, open the kwtSMS app settings and sign in again.
+        Reload the page. If it stays, open the <Link href={SETTINGS}>kwtSMS settings</Link> and sign in again.
       </Alert>
     );
   }
@@ -148,8 +153,9 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
       ) : (
         <Alert title="Gateway not ready" variant="warning">
           {!gateway?.connected
-            ? 'Configure your kwtSMS credentials in the app settings.'
-            : 'The SMS gateway is currently disabled.'}
+            ? 'Enter your kwtSMS API username and password in the '
+            : 'SMS is off. Turn on SMS Enabled in the '}
+          <Link href={SETTINGS}>kwtSMS settings</Link>.
         </Alert>
       )}
 

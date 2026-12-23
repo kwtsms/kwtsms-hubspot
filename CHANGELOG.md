@@ -13,14 +13,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin page and landing page follow the visitor's light or dark setting (colour tokens, dark values).
 - Admin page works on phones.
 - kwtSMS gateway integration.
-- HubSpot workflow action "Send SMS via kwtSMS" (English and Arabic).
+- HubSpot workflow action "Send SMS via kwtSMS" .
 - CRM card with quick send and history.
 - SMS logging.
 - Test mode.
 - Dashboard and help page.
 - Integration name and version sent with requests.
+- Workflow action outputs: SMS status, message ID, error and credits used.
+- Uninstall and Delete Data on the admin page.
+
+### Changed
+- HubSpot sign-in uses the current OAuth endpoints. The old ones stop on 16 February 2027.
+- The app asks for one permission only: read contacts.
+- A failed SMS shows as failed in the workflow history. A connection problem is tried again for up to one hour.
+- The Sender ID in the workflow action is a text field.
 
 ### Fixed
+- HubSpot access is renewed when it ends, so the phone property field works after the first 30 minutes.
+- A repeated request from the contact card sends one SMS.
+- Sending works again right after you buy credits.
 - Bug fixes.
 
 ### Security

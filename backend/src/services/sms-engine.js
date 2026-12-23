@@ -158,7 +158,15 @@ async function send(portalId, recipients, message, senderId, options = {}) {
 
   logger.debug('sms-engine.send', `Message: ${msgInfo.charCount} chars, ${msgInfo.pageCount} page(s), ${msgInfo.encoding}`);
 
-  // 9. Check balance
+  // 9. Check balance. The saved zero may be old: ask kwtSMS once, the customer may have bought credits
+  if (settings.balance <= 0) {
+    const fresh = await new KwtSMS(settings.kwtsms_username, settings.kwtsms_password, { logFile: '', appName: APP_NAME })
+      .balance().catch(() => null);
+    if (fresh > 0) {
+      settings.balance = fresh;
+      updateBalance(portalId, fresh);
+    }
+  }
   if (settings.balance <= 0) {
     logger.error('sms-engine.send', 'Send blocked: zero balance', { balance: settings.balance });
 

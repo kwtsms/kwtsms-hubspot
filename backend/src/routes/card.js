@@ -13,6 +13,7 @@ const engine = require('../services/sms-engine');
 const { getSettings } = require('../models/settings');
 const { getLogsByContact } = require('../models/sms-log');
 const { verifyHubSpotSignature, requireCardPortal } = require('../middleware/auth');
+const { sendOnce } = require('../services/send-once');
 const { smsLimiter } = require('../middleware/rate-limit');
 
 router.use(verifyHubSpotSignature, requireCardPortal);
@@ -38,18 +39,20 @@ router.get('/contact/:contactId', (req, res) => {
   });
 });
 
-/** POST /api/card/contact/:contactId/send : { phone, message } */
+/** POST /api/card/contact/:contactId/send : { phone, message, requestId } */
 router.post('/contact/:contactId/send', smsLimiter, async (req, res) => {
-  const { phone, message } = req.body;
+  const { phone, message, requestId } = req.body;
   if (typeof phone !== 'string' || !phone || typeof message !== 'string' || !message) {
     return res.status(400).json({ error: 'Phone number and message are required' });
   }
+  // HubSpot repeats a request once when the connection fails: the same requestId sends once
+  const key = typeof requestId === 'string' && /^[\w-]{8,64}$/.test(requestId) ? `${req.portalId}:card:${requestId}` : null;
   // Never answer 5xx here: HubSpot repeats such a request and the SMS could go out twice
   try {
-    const r = await engine.send(req.portalId, phone, message, undefined, {
+    const r = await sendOnce(key, () => engine.send(req.portalId, phone, message, undefined, {
       source: 'crm_card',
       contactId: req.params.contactId
-    });
+    }));
     res.json({ success: r.success, error: r.error });
   } catch (err) {
     console.error('Card send failed:', err.message);

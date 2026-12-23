@@ -1,35 +1,34 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-header-dark.png">
-  <img alt="kwtSMS for HubSpot" src=".github/assets/readme-header-light.png">
+  <img alt="kwtSMS, works with HubSpot" src=".github/assets/readme-header-light.png">
 </picture>
 
-# kwtSMS for HubSpot
+# kwtSMS, works with HubSpot
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-green.svg)](https://nodejs.org/)
 [![HubSpot](https://img.shields.io/badge/HubSpot-2025.2-orange.svg)](https://developers.hubspot.com/)
 [![kwtSMS](https://img.shields.io/badge/kwtSMS-Gateway-blue.svg)](https://www.kwtsms.com/)
-[![Platform](https://img.shields.io/badge/Platform-HubSpot%20Marketplace-ff7a59.svg)](https://ecosystem.hubspot.com/marketplace/apps)
-[![Tests](https://img.shields.io/badge/Tests-62%20passing-brightgreen.svg)](#)
 
 SMS notifications for HubSpot CRM powered by [kwtSMS](https://www.kwtsms.com) gateway.
 
 All kwtSMS integrations: [kwtsms.com/integrations](https://www.kwtsms.com/integrations/)
 
-Send one-way A2P SMS messages to your HubSpot contacts when CRM events occur, such as deal stage changes, new contacts, or ticket updates.
+Send one-way A2P SMS messages to your HubSpot contacts from contact-based workflows and from the contact record.
 
 ## Features
 
 - **Workflow Action**: "Send SMS via kwtSMS" action in HubSpot's workflow builder
 - **CRM Card**: SMS panel on contact records with quick send and message history
-- **Gateway Settings**: Configure kwtSMS credentials with connection testing
+- **Gateway Settings**: Enter your kwtSMS API login; the app checks it and shows your balance
 - **Phone Normalization**: Handles all input formats including Arabic digits, country prefixes, spaces, dashes
 - **Message Cleaning**: Strips emojis, hidden characters, and HTML before sending
-- **SMS Logging**: Full delivery logs with API response tracking
-- **Balance Monitoring**: Dashboard with real-time balance and send statistics
+- **SMS Logging**: Every send with its status, credits and message
+- **Balance Monitoring**: Dashboard with balance and send statistics
 - **Test Mode**: Test messages are queued but not delivered. Their credits are held until you delete them from the Sending Queue in your kwtsms.com account.
-- **Multilingual**: English and Arabic workflow labels and SMS content support
+- **Arabic and English**: Write the SMS in either language. The app screens are in English
 - **Daily Sync**: Automatic balance, sender ID, and coverage synchronization
+- **Uninstall and Delete Data**: Removes the app from HubSpot and deletes everything we store for the account
 
 ## Requirements
 
@@ -39,12 +38,12 @@ Send one-way A2P SMS messages to your HubSpot contacts when CRM events occur, su
 
 ## Installation
 
-1. Install from the [HubSpot Marketplace](https://ecosystem.hubspot.com/marketplace/apps)
+1. Open [hspot.kwtsms.com](https://hspot.kwtsms.com/) and click Install in HubSpot
 2. Authorize the app with your HubSpot account
-3. Go to Settings and enter your kwtSMS API credentials
-4. Click "Test Connection" to verify
-5. Select your Sender ID
-6. Create a workflow and add the "Send SMS via kwtSMS" action
+3. In Settings, enter your kwtSMS API username and password and click Login
+4. Select your Sender ID and click Save
+5. Turn on **SMS Enabled**. **Test Mode** is on at the start: turn it off to deliver messages
+6. Create a contact-based workflow and add the "Send SMS via kwtSMS" action
 
 ## Configuration
 
@@ -53,7 +52,12 @@ Send one-way A2P SMS messages to your HubSpot contacts when CRM events occur, su
 1. Log into your kwtSMS account at [kwtsms.com](https://www.kwtsms.com)
 2. Navigate to API settings to get your API username and password
 3. In the kwtSMS HubSpot app settings, enter these credentials
-4. Test the connection to verify
+4. Click Login. The page shows your balance when the login is right
+
+### Workflow result
+
+The action returns the outputs SMS status, kwtSMS message ID, Error and Credits used, so a later step can branch on them.
+When kwtSMS cannot be reached, HubSpot tries again for up to one hour. A repeated call never sends twice.
 
 ### Sender ID
 

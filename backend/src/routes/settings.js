@@ -10,6 +10,9 @@
 const express = require('express');
 const router = express.Router({ mergeParams: true });
 const { getSettingsMasked, upsertSettings } = require('../models/settings');
+const { deletePortalData } = require('../models/portal');
+const { uninstallApp } = require('../services/hubspot');
+const { clearSessionCookie } = require('../middleware/auth');
 const { testGateway, loginAndSync } = require('../services/sms-engine');
 
 /**
@@ -135,6 +138,22 @@ router.post('/logout', (req, res) => {
     available_sender_ids: [],
     coverage: []
   });
+  res.json({ success: true });
+});
+
+/**
+ * POST /api/settings/:portalId/uninstall
+ * Uninstall the app from HubSpot, then delete everything stored for the portal.
+ */
+router.post('/uninstall', async (req, res) => {
+  try {
+    await uninstallApp(req.portalId);
+  } catch (err) {
+    console.error('Uninstall failed:', err.message);
+    return res.status(502).json({ error: 'HubSpot did not uninstall the app. Nothing was deleted. Try again in a moment.' });
+  }
+  deletePortalData(req.portalId);
+  res.setHeader('Set-Cookie', clearSessionCookie());
   res.json({ success: true });
 });
 

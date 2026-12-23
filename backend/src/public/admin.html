@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- 2026-12-06 09:31 +03: page is hosted by us (opened from the OAuth redirect, not inside HubSpot), so it follows the OS light/dark setting; HubSpot has no theme API for UI extensions, #2225 -->
   <meta name="color-scheme" content="light dark">
-  <title>kwtSMS for HubSpot - Admin</title>
+  <title>kwtSMS settings</title>
   <style>
     :root {
       --primary: #FFA200;
@@ -275,6 +275,11 @@
         <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px">Permanently delete all SMS logs for this portal. This action cannot be undone. All delivery history, message records, and send statistics will be lost.</p>
         <button class="btn btn-danger" id="btn-clear-logs">Delete All Logs</button>
       </div>
+      <div class="panel" style="border-color:var(--danger);border-width:2px">
+        <h2 style="color:var(--danger)">Uninstall</h2>
+        <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px">Removes the app from this HubSpot account and deletes everything we store for it: kwtSMS login, HubSpot access, settings and logs. Workflows with the kwtSMS action stop sending. This action cannot be undone.</p>
+        <button class="btn btn-danger" id="btn-uninstall">Uninstall and Delete Data</button>
+      </div>
     </div>
 
     <!-- HELP -->
@@ -540,6 +545,14 @@
     loadLogs();
   }
 
+  async function uninstallApp() {
+    if (!confirm('Uninstall kwtSMS from this HubSpot account and delete all its data? This cannot be undone.')) return;
+    const result = await api('/api/settings/' + PORTAL_ID + '/uninstall', { method: 'POST' });
+    if (!result.success) { showAlert('danger', result.error || 'Not uninstalled'); return; }
+    alert('kwtSMS is uninstalled and its data is deleted.');
+    window.location.href = '/';
+  }
+
   async function sendTestSms() {
     const phone = document.getElementById('test-phone').value;
     const message = document.getElementById('test-message').value;
@@ -569,6 +582,7 @@
   document.getElementById('btn-reload').addEventListener('click', reloadGateway);
   document.getElementById('btn-logout').addEventListener('click', gatewayLogout);
   document.getElementById('btn-clear-logs').addEventListener('click', clearLogs);
+  document.getElementById('btn-uninstall').addEventListener('click', uninstallApp);
   document.getElementById('btn-test-sms').addEventListener('click', sendTestSms);
 
   loadDashboard();
