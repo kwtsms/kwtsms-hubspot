@@ -266,6 +266,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
     }
 
     // Log each recipient by the result of its own batch
+    const firstOk = codes.indexOf(null);
     unique.forEach((phone, i) => {
       const ok = codes[i] === null;
       smsLog.createLog({
@@ -281,7 +282,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
         kwtsms_msg_id: msgIdOf(i),
         kwtsms_error_code: codes[i],
         kwtsms_error_desc: ok ? null : descOf(i),
-        points_charged: ok ? result['points-charged'] || 0 : 0,
+        points_charged: i === firstOk ? result['points-charged'] || 0 : 0, // the total of the whole send, once
         balance_after: balanceAfter,
         api_response_raw: result
       });
