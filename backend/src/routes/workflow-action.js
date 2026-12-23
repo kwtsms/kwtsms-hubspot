@@ -95,7 +95,14 @@ router.post('/send-sms', async (req, res) => {
           source: 'workflow_action',
           contactId
         }).then(r => {
-          if (key) callbacks.finish(key, r);
+          if (!key) return r;
+          // Only a send that may have gone out blocks a repeat, so a corrected retry works
+          if (r.success || r.unconfirmed) {
+            callbacks.finish(key, r);
+          } else {
+            callbacks.release(key);
+            done.delete(key);
+          }
           return r;
         });
       }

@@ -5,6 +5,7 @@
  *   - ../routes/workflow-action.js: claims before sending, stores the result after
  */
 
+const { normalizePhone } = require('kwtsms');
 const { getDatabase } = require('../config/database');
 
 // The guard must never turn a send into an error: a database problem is only logged
@@ -33,8 +34,16 @@ function claim(key) {
 }
 
 function finish(key, result) {
+  // Rejected numbers are kept masked; their reason text can quote the number, so it is dropped
+  const stored = result.rejected
+    ? { ...result, rejected: result.rejected.map(r => ({ phone: `***${normalizePhone(String(r.phone)).slice(-3)}` })) }
+    : result;
   safely(db => db.prepare('UPDATE workflow_callbacks SET result = ? WHERE callback_key = ?')
-    .run(JSON.stringify(result), key));
+    .run(JSON.stringify(stored), key));
 }
 
-module.exports = { find, claim, finish };
+function release(key) {
+  safely(db => db.prepare('DELETE FROM workflow_callbacks WHERE callback_key = ?').run(key));
+}
+
+module.exports = { find, claim, finish, release };

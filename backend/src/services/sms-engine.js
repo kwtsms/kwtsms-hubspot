@@ -203,11 +203,21 @@ async function send(portalId, recipients, message, senderId, options = {}) {
   }
 
   // A batch is refused (ERRxxx) or never reached kwtSMS (NETWORK); anything else but OK may have been sent
+  const batchOf = i => Math.floor(i / BATCH_SIZE) + 1;
+  const failureOf = i => result.bulk ? result.errors.find(e => e.batch === batchOf(i)) : null;
   const codes = unique.map((_, i) => {
     if (!result.bulk) return result.result === 'OK' ? null : (result.code || 'UNKNOWN_OUTCOME');
-    const failed = result.errors.find(e => e.batch === Math.floor(i / BATCH_SIZE) + 1);
+    const failed = failureOf(i);
     return failed ? failed.code : null;
   });
+  const descOf = i => failureOf(i)?.description ?? result.description;
+  // 'msg-ids' lists the accepted batches only, in order
+  const msgIdOf = i => {
+    if (codes[i] !== null) return null;
+    if (!result.bulk) return result['msg-id'] || null;
+    const failedBefore = result.errors.filter(e => e.batch < batchOf(i)).length;
+    return result['msg-ids'][batchOf(i) - 1 - failedBefore] || null;
+  };
   const isUnknown = code => code !== null && code !== 'NETWORK' && !/^ERR\d{3}$/.test(code);
 
   if (codes.some(isUnknown)) {
@@ -225,7 +235,8 @@ async function send(portalId, recipients, message, senderId, options = {}) {
         test_mode: settings.test_mode,
         status: codes[i] === null ? 'sent' : isUnknown(codes[i]) ? 'unconfirmed' : 'failed',
         kwtsms_error_code: codes[i],
-        kwtsms_error_desc: codes[i] === null ? null : result.description,
+        kwtsms_error_desc: codes[i] === null ? null : descOf(i),
+        kwtsms_msg_id: msgIdOf(i),
         points_charged: i === 0 ? result['points-charged'] || 0 : 0,
         balance_after: balance,
         api_response_raw: result
@@ -253,8 +264,9 @@ async function send(portalId, recipients, message, senderId, options = {}) {
       updateBalance(portalId, balanceAfter);
     }
 
-    // Log successful send for each recipient
-    for (const phone of unique) {
+    // Log each recipient by the result of its own batch
+    unique.forEach((phone, i) => {
+      const ok = codes[i] === null;
       smsLog.createLog({
         hubspot_portal_id: portalId,
         hubspot_contact_id: contactId,
@@ -263,14 +275,16 @@ async function send(portalId, recipients, message, senderId, options = {}) {
         sender_id: senderId || settings.sender_id,
         source,
         test_mode: settings.test_mode,
-        status: 'sent',
-        kwtsms_result: result.result,
-        kwtsms_msg_id: result['msg-id'] || (result['msg-ids'] ? result['msg-ids'][0] : null),
-        points_charged: result['points-charged'] || 0,
+        status: ok ? 'sent' : 'failed',
+        kwtsms_result: ok ? result.result : 'ERROR',
+        kwtsms_msg_id: msgIdOf(i),
+        kwtsms_error_code: codes[i],
+        kwtsms_error_desc: ok ? null : descOf(i),
+        points_charged: ok ? result['points-charged'] || 0 : 0,
         balance_after: balanceAfter,
         api_response_raw: result
       });
-    }
+    });
 
     logger.info('sms-engine.send', `Send completed: ${result.result}`, {
       msgId: result['msg-id'] || result['msg-ids'],
@@ -283,7 +297,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
       success: true,
       result: result.result,
       msgId: result['msg-id'] || result['msg-ids'],
-      sent: unique.length,
+      sent: codes.filter(c => c === null).length,
       pointsCharged: result['points-charged'] || 0,
       balanceAfter,
       rejected,
@@ -300,7 +314,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
   }
 
   // Log failed send
-  for (const phone of unique) {
+  for (const [i, phone] of unique.entries()) {
     smsLog.createLog({
       hubspot_portal_id: portalId,
       hubspot_contact_id: contactId,
@@ -311,8 +325,8 @@ async function send(portalId, recipients, message, senderId, options = {}) {
       test_mode: settings.test_mode,
       status: 'failed',
       kwtsms_result: 'ERROR',
-      kwtsms_error_code: result.code,
-      kwtsms_error_desc: result.description,
+      kwtsms_error_code: codes[i],
+      kwtsms_error_desc: descOf(i),
       api_response_raw: result
     });
   }
