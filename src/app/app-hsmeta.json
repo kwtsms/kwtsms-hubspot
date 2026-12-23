@@ -20,7 +20,7 @@
       "conditionallyRequiredScopes": []
     },
     "permittedUrls": {
-      "fetch": ["https://www.kwtsms.com", "https://hspot.kwtsms.com"],
+      "fetch": ["https://hspot.kwtsms.com/api/card/"],
       "iframe": [],
       "img": ["https://www.kwtsms.com"]
     },

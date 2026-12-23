@@ -117,8 +117,8 @@ function upsertSettings(portalId, data) {
   } else {
     db.prepare(`
       INSERT INTO settings (hubspot_portal_id, kwtsms_username, kwtsms_password, sender_id,
-        available_sender_ids, coverage, balance, gateway_enabled, test_mode, debug_logging)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        available_sender_ids, coverage, balance, gateway_enabled, test_mode, debug_logging, default_country_code, last_sync)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       portalId,
       encrypt(data.kwtsms_username || ''),
@@ -129,7 +129,9 @@ function upsertSettings(portalId, data) {
       data.balance || 0,
       data.gateway_enabled ? 1 : 0,
       data.test_mode !== false ? 1 : 0, // default test mode on
-      data.debug_logging ? 1 : 0
+      data.debug_logging ? 1 : 0,
+      data.default_country_code || '',
+      data.last_sync || null
     );
   }
 

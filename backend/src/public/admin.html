@@ -117,7 +117,7 @@
     .toggle {
       position: relative; width: 44px; height: 24px;
       background: var(--border); border-radius: 12px;
-      cursor: pointer; transition: background 0.2s;
+      cursor: pointer; transition: background 0.2s; border: 0; padding: 0; flex-shrink: 0;
     }
     .toggle.on { background: var(--success); }
     .toggle::after {
@@ -244,9 +244,9 @@
       </div>
       <div class="panel" id="general-settings" style="display:none">
         <h2>General Settings</h2>
-        <div class="toggle-group"><div class="toggle" id="toggle-enabled"></div><span>SMS Enabled</span></div>
-        <div class="toggle-group"><div class="toggle on" id="toggle-testmode"></div><span>Test Mode</span></div>
-        <div class="toggle-group"><div class="toggle" id="toggle-debug"></div><span>Debug Logging</span></div>
+        <div class="toggle-group"><button type="button" role="switch" aria-checked="false" aria-label="SMS Enabled" class="toggle" id="toggle-enabled"></button><span>SMS Enabled</span></div>
+        <div class="toggle-group"><button type="button" role="switch" aria-checked="true" aria-label="Test Mode" class="toggle on" id="toggle-testmode"></button><span>Test Mode</span></div>
+        <div class="toggle-group"><button type="button" role="switch" aria-checked="false" aria-label="Debug Logging" class="toggle" id="toggle-debug"></button><span>Debug Logging</span></div>
       </div>
       <div class="panel" id="test-sms-panel" style="display:none">
         <h2>Test SMS</h2>
@@ -284,9 +284,9 @@
         <div class="help-step"><div class="step-num">1</div><div class="step-text">Sign up for a kwtSMS account at <a href="https://www.kwtsms.com" target="_blank" rel="noopener">kwtsms.com</a></div></div>
         <div class="help-step"><div class="step-num">2</div><div class="step-text">Get your <strong>API credentials</strong> from your kwtSMS account settings (not your mobile number)</div></div>
         <div class="help-step"><div class="step-num">3</div><div class="step-text">Go to the <strong>Settings</strong> tab above and enter your API username and password</div></div>
-        <div class="help-step"><div class="step-num">4</div><div class="step-text">Click <strong>Test Connection</strong> to verify your credentials work</div></div>
-        <div class="help-step"><div class="step-num">5</div><div class="step-text">Select your <strong>Sender ID</strong> from the dropdown (must be pre-approved by kwtSMS)</div></div>
-        <div class="help-step"><div class="step-num">6</div><div class="step-text">Enable the gateway and create a <strong>HubSpot workflow</strong> with the "Send SMS via kwtSMS" action</div></div>
+        <div class="help-step"><div class="step-num">4</div><div class="step-text">Click <strong>Login</strong>. The page shows your balance when the login works</div></div>
+        <div class="help-step"><div class="step-num">5</div><div class="step-text">Select your <strong>Sender ID</strong> from the dropdown (must be pre-approved by kwtSMS) and click <strong>Save</strong></div></div>
+        <div class="help-step"><div class="step-num">6</div><div class="step-text">Turn on <strong>SMS Enabled</strong>, turn off <strong>Test Mode</strong> when you are ready, and create a <strong>HubSpot workflow</strong> with the "Send SMS via kwtSMS" action</div></div>
       </div>
       <div class="panel">
         <h2>Important Notes</h2>
@@ -335,8 +335,11 @@
     return e;
   }
 
+  // The database stores UTC without a zone mark. One date format: the page is in English
+  const when = (s) => new Date(/Z$/.test(s) ? s : s.replace(' ', 'T') + 'Z').toLocaleString('en-GB');
+
   // Tab switching
-  document.querySelectorAll('.tab').forEach(tab => {
+  document.querySelectorAll('.tab[data-tab]').forEach(tab => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
@@ -359,10 +362,14 @@
     const res = await fetch(API_BASE + path, {
       ...rest,
       headers: { 'Content-Type': 'application/json', ...extraHeaders }
-    });
+    }).catch(() => null);
+    if (!res) return { error: 'No connection to the server. Try again in a moment.' };
     // 2026-12-01 08:31 +03: no or expired session: sign in again through HubSpot (#1958)
     if (res.status === 401) { window.location.href = '/api/oauth/install'; return {}; }
-    return res.json();
+    // A proxy or a limit may answer without JSON; callers show data.error
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok && !data.error) data.error = 'The server did not answer. Try again in a moment.';
+    return data;
   }
 
   // Dashboard
@@ -377,7 +384,7 @@
 
     // Gateway badges (safe DOM creation)
     const badges = document.getElementById('gateway-badges');
-    const syncText = gw.lastSync ? new Date(gw.lastSync).toLocaleString() : 'Never';
+    const syncText = gw.lastSync ? when(gw.lastSync) : 'Never';
     function dot(color) {
       return el('span', { style: 'display:inline-block;width:8px;height:8px;border-radius:50%;background:' + color + ';margin-right:6px;flex-shrink:0' });
     }
@@ -395,10 +402,14 @@
 
   // Settings
   async function loadSettings() {
-    settings = await api('/api/settings/' + PORTAL_ID);
-    document.getElementById('toggle-enabled').className = 'toggle' + (settings.gateway_enabled ? ' on' : '');
-    document.getElementById('toggle-testmode').className = 'toggle' + (settings.test_mode ? ' on' : '');
-    document.getElementById('toggle-debug').className = 'toggle' + (settings.debug_logging ? ' on' : '');
+    const fresh = await api('/api/settings/' + PORTAL_ID);
+    if (fresh.error) { showAlert('danger', fresh.error); return; }
+    settings = fresh;
+    [['enabled', settings.gateway_enabled], ['testmode', settings.test_mode], ['debug', settings.debug_logging]].forEach(([id, on]) => {
+      const t = document.getElementById('toggle-' + id);
+      t.className = 'toggle' + (on ? ' on' : '');
+      t.setAttribute('aria-checked', String(Boolean(on)));
+    });
 
     const isConnected = settings.kwtsms_username && settings.kwtsms_username !== '';
     document.getElementById('gateway-login').style.display = isConnected ? 'none' : 'block';
@@ -406,7 +417,7 @@
     document.getElementById('general-settings').style.display = isConnected ? 'block' : 'none';
     document.getElementById('test-sms-panel').style.display = isConnected ? 'block' : 'none';
     if (isConnected && !document.getElementById('test-message').value) {
-      document.getElementById('test-message').value = 'kwtSMS HubSpot gateway test at ' + new Date().toLocaleString();
+      document.getElementById('test-message').value = 'kwtSMS HubSpot gateway test at ' + when(new Date().toISOString());
     }
 
     if (isConnected) {
@@ -442,10 +453,12 @@
   }
 
   async function toggleSetting(key) {
-    settings[key] = !settings[key];
-    await api('/api/settings/' + PORTAL_ID, { method: 'POST', body: JSON.stringify({ [key]: settings[key] }) });
+    const result = await api('/api/settings/' + PORTAL_ID, { method: 'POST', body: JSON.stringify({ [key]: !settings[key] }) });
+    if (!result.success) { showAlert('danger', result.error || 'Not saved'); return; }
+    const names = { gateway_enabled: 'SMS', test_mode: 'Test Mode', debug_logging: 'Debug Logging' };
+    showAlert('success', names[key] + (result.settings[key] ? ' is on' : ' is off'));
     loadSettings();
-    showAlert('success', key.replace(/_/g, ' ') + ' updated');
+    loadDashboard();
   }
 
   async function gatewayLogin() {
@@ -464,13 +477,14 @@
       loadSettings();
       loadDashboard();
     } else {
-      showAlert('danger', 'Invalid credentials. Check your API username and password.');
+      showAlert('danger', result.error || 'Login failed');
     }
   }
 
   async function gatewayLogout() {
     if (!confirm('Disconnect the gateway? You will need to login again.')) return;
-    await api('/api/settings/' + PORTAL_ID + '/logout', { method: 'POST' });
+    const result = await api('/api/settings/' + PORTAL_ID + '/logout', { method: 'POST' });
+    if (!result.success) { showAlert('danger', result.error || 'Not disconnected'); return; }
     showAlert('success', 'Gateway disconnected');
     loadSettings();
     loadDashboard();
@@ -490,7 +504,9 @@
   async function saveGatewaySettings() {
     const senderId = document.getElementById('select-senderid').value;
     const countryCode = document.getElementById('select-countrycode').value;
-    await api('/api/settings/' + PORTAL_ID, { method: 'POST', body: JSON.stringify({ sender_id: senderId, default_country_code: countryCode }) });
+    const result = await api('/api/settings/' + PORTAL_ID, { method: 'POST', body: JSON.stringify({ sender_id: senderId, default_country_code: countryCode }) });
+    if (!result.success) { showAlert('danger', result.error || 'Not saved'); return; }
+    loadDashboard();
     showAlert('success', 'Settings saved: Sender ID=' + senderId + (countryCode ? ', Country=+' + countryCode : ''));
   }
 
@@ -504,11 +520,11 @@
         const msgPreview = (l.message_text || '').substring(0, 40) + ((l.message_text || '').length > 40 ? '...' : '');
         const statusClass = l.status === 'sent' ? 'badge-success' : l.status === 'failed' ? 'badge-danger' : 'badge-warning';
         tbody.appendChild(el('tr', {}, [
-          el('td', { textContent: new Date(l.created_at).toLocaleString() }),
+          el('td', { textContent: when(l.created_at) }),
           el('td', { textContent: l.recipient_phone }),
           el('td', { textContent: msgPreview }),
           el('td', { textContent: String(l.points_charged || 0) }),
-          el('td', {}, [el('span', { className: 'badge ' + statusClass, textContent: l.status })])
+          el('td', {}, [el('span', { className: 'badge ' + statusClass, textContent: l.status === 'sent' && l.test_mode ? 'sent (test)' : l.status })])
         ]));
       });
     } else {
@@ -518,7 +534,8 @@
 
   async function clearLogs() {
     if (!confirm('Clear all SMS logs? This cannot be undone.')) return;
-    await api('/api/logs/' + PORTAL_ID + '/sms', { method: 'DELETE' });
+    const result = await api('/api/logs/' + PORTAL_ID + '/sms', { method: 'DELETE' });
+    if (!result.success) { showAlert('danger', result.error || 'Not cleared'); return; }
     showAlert('success', 'Logs cleared');
     loadLogs();
   }

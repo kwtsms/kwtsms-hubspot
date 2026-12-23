@@ -43,6 +43,11 @@ router.post('/send-sms', async (req, res) => {
       return res.status(400).json({ error: 'Portal ID missing from workflow payload' });
     }
 
+    // Card requests carry the signed portal in the query; they may not name another one in the body
+    if (req.query.portalId !== undefined && req.query.portalId !== portalId) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
     // Extract input fields
     const inputFields = payload.inputFields || payload.fields || {};
     const message = inputFields.message || '';

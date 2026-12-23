@@ -76,6 +76,9 @@ app.use('/api/oauth', require('./routes/oauth'));
 // Workflow action route (auth via HubSpot signature verification)
 app.use('/api/workflow-action', require('./routes/workflow-action'));
 
+// CRM card routes (auth via HubSpot signature verification)
+app.use('/api/card', require('./routes/card'));
+
 // Protected routes (portal ID in URL path, OAuth token check in production)
 app.use('/api/settings/:portalId', requirePortalId, settingsLimiter, require('./routes/settings')); // 2026-11-08 16:05 +03: limited per portal
 app.use('/api/dashboard/:portalId', requirePortalId, require('./routes/dashboard'));

@@ -107,7 +107,11 @@ function verifyHubSpotSignature(req, res, next) {
   // Behind a proxy the app sees http, HubSpot signed the public https address
   const origins = new Set([`https://${req.get('host')}`, `${req.protocol}://${req.get('host')}`]);
   if (process.env.BASE_URL) origins.add(process.env.BASE_URL.replace(/\/+$/, ''));
-  const sources = [...origins].map(o => `${req.method}${o}${req.originalUrl}${body}`);
+  // HubSpot signs the query with these characters decoded
+  const [path, ...query] = req.originalUrl.split('?');
+  const url = query.length === 0 ? path
+    : `${path}?${query.join('?').replace(/%(?:3A|2F|3F|40|21|24|27|28|29|2A|2C|3B)/gi, decodeURIComponent)}`;
+  const sources = [...origins].map(o => `${req.method}${o}${url}${body}`);
 
   const v3 = req.headers['x-hubspot-signature-v3'];
   const timestamp = req.headers['x-hubspot-request-timestamp'];
@@ -125,4 +129,17 @@ function verifyHubSpotSignature(req, res, next) {
   return res.status(401).json({ error: 'Authentication required' });
 }
 
-module.exports = { requirePortalId, verifyHubSpotSignature, makeSession, sessionCookie, readSession };
+/**
+ * Middleware for the CRM card: hubspot.fetch() adds portalId to the signed query.
+ * Mount after verifyHubSpotSignature. A repeated portalId is refused: only HubSpot may name the portal.
+ */
+function requireCardPortal(req, res, next) {
+  const { portalId } = req.query;
+  if (typeof portalId !== 'string' || !/^\d+$/.test(portalId)) {
+    return res.status(400).json({ error: 'Portal ID is required' });
+  }
+  req.portalId = portalId;
+  next();
+}
+
+module.exports = { requireCardPortal, requirePortalId, verifyHubSpotSignature, makeSession, sessionCookie, readSession };

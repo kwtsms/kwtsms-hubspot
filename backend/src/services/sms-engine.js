@@ -135,7 +135,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
     });
     return {
       success: false,
-      error: 'No valid recipients after filtering',
+      error: rejected.length === 1 ? rejected[0].reason : 'No valid recipients after filtering',
       rejected,
       sent: 0,
       skippedAll: true
@@ -382,7 +382,9 @@ async function loginAndSync(portalId, username, password) {
   // Verify credentials
   const [ok, balance, err] = await sms.verify();
   if (!ok) {
-    return { success: false, error: err || 'Invalid credentials' };
+    // The library names its environment variables in this text
+    const refused = !err || /^Authentication error/.test(err);
+    return { success: false, error: refused ? 'Wrong API username or password. Your API login is not your mobile number.' : err };
   }
 
   // Fetch sender IDs

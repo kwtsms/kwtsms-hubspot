@@ -15,7 +15,7 @@
     "express-rate-limit": "^8.7.3",
     "helmet": "^8.0",
     "kwtsms": "^0.7.0",
-    "node-cron": "^3.0",
+    "node-cron": "^3.0.3",
     "pm2": "^6.0.14",
     "sql.js": "^1.11"
   }

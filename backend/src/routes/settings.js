@@ -95,7 +95,7 @@ router.post('/login', async (req, res) => {
       coverage: result.coverage
     });
   } else {
-    res.status(400).json({ success: false, error: 'Invalid credentials' });
+    res.status(400).json({ success: false, error: result.error });
   }
 });
 
@@ -118,7 +118,7 @@ router.post('/sync', async (req, res) => {
       coverage: result.coverage
     });
   } else {
-    res.status(400).json({ success: false, error: 'Sync failed' });
+    res.status(400).json({ success: false, error: result.error || 'Sync failed' });
   }
 });
 
