@@ -51,7 +51,13 @@ const ERROR_SEVERITY = {
   ERR035: { severity: 'high', action: 'wait_for_daily_reset', retryable: false },
   ERR036: { severity: 'low', action: 'remove_emoji', retryable: false },
   // Message text comes from the kwtsms library API_ERRORS.
-  ERR037: { severity: 'high', action: 'use_https', retryable: false }
+  ERR037: { severity: 'high', action: 'use_https', retryable: false },
+  ERR038: { severity: 'low', action: 'do_not_send_again', retryable: false }
+};
+
+// Codes that the installed kwtsms library does not list yet.
+const EXTRA_ERRORS = {
+  ERR038: 'This number does not accept SMS from kwtSMS. Nothing was charged. Do not send to it again.'
 };
 
 /**
@@ -62,7 +68,7 @@ const ERROR_SEVERITY = {
  */
 function getErrorInfo(code) {
   const severity = ERROR_SEVERITY[code] || { severity: 'low', action: 'check_logs', retryable: false };
-  const message = API_ERRORS[code] || `Unknown error: ${code}`;
+  const message = API_ERRORS[code] || EXTRA_ERRORS[code] || `Unknown error: ${code}`;
 
   return {
     code,
