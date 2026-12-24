@@ -9,6 +9,12 @@
 
 const express = require('express');
 const router = express.Router({ mergeParams: true });
+
+// Another site can post a form with the visitor's cookie, but not with this content type
+router.use((req, res, next) => {
+  if (req.method === 'GET' || (req.headers['content-type'] || '').startsWith('application/json')) return next();
+  res.status(415).json({ error: 'Send this request as application/json.' });
+});
 const { getSettingsMasked, upsertSettings } = require('../models/settings');
 const { deletePortalData } = require('../models/portal');
 const { uninstallApp } = require('../services/hubspot');
