@@ -9,7 +9,6 @@
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-green.svg)](https://nodejs.org/)
 [![HubSpot](https://img.shields.io/badge/HubSpot-2025.2-orange.svg)](https://developers.hubspot.com/)
 [![kwtSMS](https://img.shields.io/badge/kwtSMS-Gateway-blue.svg)](https://www.kwtsms.com/)
-[![Platform](https://img.shields.io/badge/Platform-HubSpot%20Marketplace-ff7a59.svg)](https://ecosystem.hubspot.com/marketplace/apps)
 [![Tests](https://img.shields.io/badge/Tests-62%20passing-brightgreen.svg)](#)
 
 SMS notifications for HubSpot CRM powered by [kwtSMS](https://www.kwtsms.com) gateway.
@@ -39,8 +38,8 @@ Send one-way A2P SMS messages to your HubSpot contacts when CRM events occur, su
 
 ## Installation
 
-1. Install from the [HubSpot Marketplace](https://ecosystem.hubspot.com/marketplace/apps)
-2. Authorize the app with your HubSpot account
+1. Open the [install link](https://hspot.kwtsms.com/api/oauth/install) and sign in to HubSpot
+2. Choose your HubSpot account and authorize the app
 3. Go to Settings and enter your kwtSMS API credentials
 4. Click "Test Connection" to verify
 5. Select your Sender ID
