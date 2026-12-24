@@ -57,6 +57,22 @@ router.post('/', (req, res) => {
 });
 
 /**
+ * Text for a failed login. A connection problem must not read as a wrong password.
+ * @param {string} reason error text from kwtsms-js verify()
+ */
+function loginErrorText(reason) {
+  const text = String(reason || '');
+  // The library's text for a wrong login names environment variables, which are not used here.
+  if (!text || text === 'Invalid credentials' || text.includes('KWTSMS_USERNAME')) {
+    return 'Invalid credentials. Check your API username and password.';
+  }
+  if (/network|timeout|timed out|fetch failed|ECONN|ENOTFOUND|HTTP 5|JSON|empty response/i.test(text)) {
+    return 'Could not connect to kwtSMS. Your login was not checked. Try again in a minute.';
+  }
+  return 'Login failed. ' + text;
+}
+
+/**
  * POST /api/settings/:portalId/test-gateway
  * Test kwtSMS connection with provided credentials. Does NOT save.
  */
@@ -71,7 +87,7 @@ router.post('/test-gateway', async (req, res) => {
   if (result.success) {
     res.json({ success: true, balance: result.balance });
   } else {
-    res.status(400).json({ success: false, error: 'Invalid credentials' });
+    res.status(400).json({ success: false, error: loginErrorText(result.error) });
   }
 });
 
@@ -95,7 +111,7 @@ router.post('/login', async (req, res) => {
       coverage: result.coverage
     });
   } else {
-    res.status(400).json({ success: false, error: 'Invalid credentials' });
+    res.status(400).json({ success: false, error: loginErrorText(result.error) });
   }
 });
 

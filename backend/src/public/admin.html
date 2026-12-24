@@ -464,7 +464,7 @@
       loadSettings();
       loadDashboard();
     } else {
-      showAlert('danger', 'Invalid credentials. Check your API username and password.');
+      showAlert('danger', result.error || 'Login failed. Try again in a minute.');
     }
   }
 
