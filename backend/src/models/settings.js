@@ -31,7 +31,8 @@ function getSettings(portalId) {
     coverage: JSON.parse(row.coverage || '[]'),
     gateway_enabled: Boolean(row.gateway_enabled),
     test_mode: Boolean(row.test_mode),
-    debug_logging: Boolean(row.debug_logging)
+    debug_logging: Boolean(row.debug_logging),
+    login_refused: Boolean(row.login_refused)
   };
 }
 
@@ -171,7 +172,18 @@ function updateCoverage(portalId, coverage) {
     .run(JSON.stringify(coverage), portalId);
 }
 
+/**
+ * Remember whether kwtSMS refused the stored login, so the admin page can say it.
+ * @param {string} portalId
+ * @param {boolean} refused
+ */
+function setLoginRefused(portalId, refused) {
+  getDatabase().prepare('UPDATE settings SET login_refused = ? WHERE hubspot_portal_id = ?')
+    .run(refused ? 1 : 0, portalId);
+}
+
 module.exports = {
+  setLoginRefused,
   getSettings,
   getSettingsMasked,
   upsertSettings,

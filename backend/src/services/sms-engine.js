@@ -29,7 +29,7 @@ const { verifyPhone, checkCoverage, deduplicateNumbers } = require('../kwtsms/ve
 const { addCountryCode } = require('../kwtsms/normalize');
 const { cleanMessage, getMessageInfo } = require('../kwtsms/clean');
 const { getErrorInfo, isBalanceError, isCriticalError } = require('../kwtsms/errors');
-const { getSettings, updateBalance, upsertSettings, updateSenderIds, updateCoverage } = require('../models/settings');
+const { getSettings, updateBalance, upsertSettings, updateSenderIds, updateCoverage, setLoginRefused } = require('../models/settings');
 const smsLog = require('../models/sms-log');
 const { createLogger } = require('./logger');
 
@@ -319,6 +319,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
   const errorInfo = getErrorInfo(result.code);
 
   // Update balance if it's a balance error
+  if (result.code === 'ERR003') setLoginRefused(portalId, true);
   if (isBalanceError(result.code)) {
     updateBalance(portalId, 0);
   }
@@ -392,7 +393,7 @@ async function loginAndSync(portalId, username, password) {
   if (!ok) {
     // The library names its environment variables in this text
     const refused = !err || /^Authentication error/.test(err);
-    return { success: false, error: refused ? 'Wrong API username or password. Your API login is not your mobile number.' : err };
+    return { success: false, refused, error: refused ? 'Wrong API username or password. Your API login is not your mobile number.' : err };
   }
 
   // Fetch sender IDs
@@ -412,6 +413,7 @@ async function loginAndSync(portalId, username, password) {
     coverage,
     last_sync: new Date().toISOString()
   });
+  setLoginRefused(portalId, false);
 
   const logger = createLogger(portalId);
   logger.info('sms-engine.loginAndSync', 'Gateway connected successfully', {

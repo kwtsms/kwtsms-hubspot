@@ -13,7 +13,7 @@ const { KwtSMS } = require('kwtsms');
 const { APP_NAME } = require('../kwtsms/app-name');
 const { getDatabase } = require('../config/database');
 const { decrypt } = require('../config/encryption');
-const { updateBalance, updateSenderIds, updateCoverage } = require('../models/settings');
+const { updateBalance, updateSenderIds, updateCoverage, setLoginRefused } = require('../models/settings');
 const { getAccessToken } = require('./hubspot');
 const { createLogger } = require('./logger');
 
@@ -51,8 +51,10 @@ async function syncPortal(portalId, username, password) {
     const result = await sms.senderids();
     if (result.result === 'OK' && result.senderids) {
       updateSenderIds(portalId, result.senderids);
+      setLoginRefused(portalId, false);
     } else {
       errors.push(`SenderID fetch error: ${result.code || 'unknown'}`);
+      if (result.code === 'ERR003') setLoginRefused(portalId, true);
     }
   } catch (e) {
     errors.push(`SenderID sync failed: ${e.message}`);

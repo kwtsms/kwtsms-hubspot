@@ -15,7 +15,7 @@ router.use((req, res, next) => {
   if (req.method === 'GET' || (req.headers['content-type'] || '').startsWith('application/json')) return next();
   res.status(415).json({ error: 'Send this request as application/json.' });
 });
-const { getSettingsMasked, upsertSettings } = require('../models/settings');
+const { getSettingsMasked, upsertSettings, setLoginRefused } = require('../models/settings');
 const { deletePortalData } = require('../models/portal');
 const { uninstallApp } = require('../services/hubspot');
 const { clearSessionCookie } = require('../middleware/auth');
@@ -143,6 +143,7 @@ router.post('/sync', async (req, res) => {
       coverage: result.coverage
     });
   } else {
+    if (result.refused) setLoginRefused(req.portalId, true);
     res.status(400).json({ success: false, error: result.error || 'Sync failed' });
   }
 });
@@ -160,6 +161,7 @@ router.post('/logout', (req, res) => {
     available_sender_ids: [],
     coverage: []
   });
+  setLoginRefused(req.portalId, false);
   res.json({ success: true });
 });
 

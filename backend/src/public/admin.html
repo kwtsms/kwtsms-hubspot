@@ -200,7 +200,8 @@
       <div class="panel">
         <h2>Gateway Configuration</h2>
         <!-- Login form (shown when not connected) -->
-        <div id="gateway-login">
+        <div class="alert alert-danger" id="login-refused" role="alert" style="display:none">kwtSMS refuses the saved API login, so no SMS is sent. Enter your API username and API password again. If they are right, contact kwtSMS support. The balance below is from the last good check.</div>
+        <div id="gateway-login" style="margin-bottom:16px">
           <div class="form-row">
             <div class="form-group"><label>API Username</label><input type="text" id="input-username" placeholder="Your kwtSMS API username"></div>
             <div class="form-group"><label>API Password</label><input type="password" id="input-password" placeholder="Your kwtSMS API password"></div>
@@ -417,7 +418,9 @@
     });
 
     const isConnected = settings.kwtsms_username && settings.kwtsms_username !== '';
-    document.getElementById('gateway-login').style.display = isConnected ? 'none' : 'block';
+    const refused = Boolean(isConnected && settings.login_refused);
+    document.getElementById('login-refused').style.display = refused ? 'block' : 'none';
+    document.getElementById('gateway-login').style.display = isConnected && !refused ? 'none' : 'block';
     document.getElementById('gateway-connected').style.display = isConnected ? 'block' : 'none';
     document.getElementById('general-settings').style.display = isConnected ? 'block' : 'none';
     document.getElementById('test-sms-panel').style.display = isConnected ? 'block' : 'none';
