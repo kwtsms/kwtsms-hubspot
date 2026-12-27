@@ -392,8 +392,8 @@ async function loginAndSync(portalId, username, password) {
   const [ok, balance, err] = await sms.verify();
   if (!ok) {
     // The library names its environment variables in this text
-    const refused = !err || /^Authentication error/.test(err);
-    return { success: false, refused, error: refused ? 'Wrong API username or password. Your API login is not your mobile number.' : err };
+    const refused = /^Authentication error/.test(err || '');
+    return { success: false, refused, error: refused ? 'Wrong API username or password. Your API login is not your mobile number.' : err || 'Could not check the API login. Please try again.' };
   }
 
   // Fetch sender IDs
