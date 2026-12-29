@@ -15,7 +15,7 @@ import {
   TextArea,
   Flex,
   Divider,
-  Badge,
+  StatusTag,
   Alert,
   Link,
   EmptyState,
@@ -34,7 +34,7 @@ hubspot.extend(({ context, actions }) => (
 
 interface SmsPanelProps {
   context: any;
-  sendAlert: (alert: { type: string; message: string }) => void;
+  sendAlert: (alert: { type: 'success' | 'danger' | 'warning' | 'info'; message: string }) => void;
 }
 
 function SmsPanel({ context, sendAlert }: SmsPanelProps) {
@@ -106,11 +106,11 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
     <Flex direction="column" gap="medium">
       {/* Gateway Status Bar */}
       <Flex direction="row" gap="small" align="center">
-        <Badge variant={gateway?.connected ? 'success' : 'danger'}>
+        <StatusTag variant={gateway?.connected ? 'success' : 'danger'}>
           {gateway?.connected ? 'Connected' : 'Disconnected'}
-        </Badge>
+        </StatusTag>
         {gateway?.testMode && (
-          <Badge variant="warning">Test Mode</Badge>
+          <StatusTag variant="warning">Test Mode</StatusTag>
         )}
         {gateway?.connected && (
           <Text format={{ fontWeight: 'bold' }}>
@@ -185,7 +185,7 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
                   {new Date(log.createdAt).toLocaleString('en-GB')}
                 </Text>
               </Flex>
-              <Badge
+              <StatusTag
                 variant={
                   log.status === 'sent'
                     ? 'success'
@@ -195,7 +195,7 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
                 }
               >
                 {log.testMode && log.status === 'sent' ? 'sent (test)' : log.status}
-              </Badge>
+              </StatusTag>
             </Flex>
           ))}
         </Flex>

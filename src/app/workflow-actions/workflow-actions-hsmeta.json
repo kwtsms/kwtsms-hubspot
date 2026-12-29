@@ -120,6 +120,6 @@
         }
       }
     },
-    "objectTypes": ["CONTACT"]
+    "objectTypes": ["0-1"]
   }
 }
