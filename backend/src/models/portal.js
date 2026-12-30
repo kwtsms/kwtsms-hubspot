@@ -3,6 +3,7 @@
  *
  * Related files:
  *   - ../routes/settings.js: "Uninstall and delete data"
+ *   - ../services/sync.js: 30 days after the app is removed inside HubSpot
  */
 
 const { getDatabase } = require('../config/database');

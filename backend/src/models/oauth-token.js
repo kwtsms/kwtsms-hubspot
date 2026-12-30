@@ -26,7 +26,7 @@ function saveTokens(portalId, accessToken, refreshToken, expiresAt) {
   if (existing) {
     db.prepare(`
       UPDATE oauth_tokens
-      SET access_token = ?, refresh_token = ?, expires_at = ?, updated_at = datetime('now')
+      SET access_token = ?, refresh_token = ?, expires_at = ?, removed_at = NULL, updated_at = datetime('now')
       WHERE hubspot_portal_id = ?
     `).run(encrypt(accessToken), encrypt(refreshToken), expiresAt, portalId);
   } else {
