@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app asks for one permission only: read contacts.
 - A failed SMS shows as failed in the workflow history. A connection problem is tried again for up to one hour.
 - The Sender ID in the workflow action is a text field.
-- When you remove the app inside HubSpot, your stored data is deleted after 30 days. Install it again before that and it is kept.
+- When you remove the app inside HubSpot, the data stored in the app is deleted after 30 days. Install it again before that and it is kept. Your kwtSMS account and its messages stay.
 
 ### Fixed
 - Send SMS on the contact card works with one click right after typing; before, it stayed grey until you left the message field.
