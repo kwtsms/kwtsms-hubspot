@@ -1,6 +1,6 @@
 /**
  * CRM Card: SMS Panel on contact records.
- * Shows gateway status, quick send form, and SMS history for the contact.
+ * Shows gateway status, send form, and SMS history for the contact.
  *
  * Related files:
  *   - sms-panel-hsmeta.json: card configuration
@@ -29,15 +29,20 @@ const SETTINGS = 'https://hspot.kwtsms.com/api/oauth/install';
 
 // Main entry point
 hubspot.extend(({ context, actions }) => (
-  <SmsPanel context={context} sendAlert={actions.addAlert} />
+  <SmsPanel
+    context={context}
+    sendAlert={actions.addAlert}
+    readContact={actions.fetchCrmObjectProperties}
+  />
 ));
 
 interface SmsPanelProps {
   context: any;
   sendAlert: (alert: { type: 'success' | 'danger' | 'warning' | 'info'; message: string }) => void;
+  readContact: (properties: string[]) => Promise<Record<string, string>>;
 }
 
-function SmsPanel({ context, sendAlert }: SmsPanelProps) {
+function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [gateway, setGateway] = useState<any>(null);
@@ -49,6 +54,10 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
 
   useEffect(() => {
     loadData();
+    // Fill in the contact's number; the field stays empty when it cannot be read, or when the user typed first
+    readContact(['mobilephone', 'phone'])
+      .then((c) => setPhone((typed) => typed || c.mobilephone || c.phone || ''))
+      .catch(() => {});
   }, []);
 
   async function loadData() {
@@ -121,10 +130,10 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
 
       <Divider />
 
-      {/* Quick Send Form */}
+      {/* Send form */}
       {gateway?.connected && gateway?.enabled ? (
         <Flex direction="column" gap="small">
-          <Text format={{ fontWeight: 'bold' }}>Quick Send SMS</Text>
+          <Text format={{ fontWeight: 'bold' }}>Send SMS</Text>
           <Input
             label="Phone Number"
             name="phone"
@@ -172,11 +181,9 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
           {history.map((log: any) => (
             <Flex
               key={log.id}
-              direction="row"
-              justify="between"
-              align="center"
+              direction="column"
+              gap="flush"
             >
-              <Flex direction="column" gap="flush">
                 <Text>
                   {log.message?.substring(0, 60)}
                   {log.message?.length > 60 ? '...' : ''}
@@ -184,7 +191,6 @@ function SmsPanel({ context, sendAlert }: SmsPanelProps) {
                 <Text variant="microcopy">
                   {new Date(log.createdAt).toLocaleString('en-GB')}
                 </Text>
-              </Flex>
               <StatusTag
                 variant={
                   log.status === 'sent'

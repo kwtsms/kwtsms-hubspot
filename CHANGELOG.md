@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin page works on phones.
 - kwtSMS gateway integration.
 - HubSpot workflow action "Send SMS via kwtSMS" .
-- CRM card with quick send and history.
+- Contact card to send an SMS and see the contact's SMS history. The contact's mobile number is filled in.
 - SMS logging.
 - Test mode.
 - Dashboard and help page.

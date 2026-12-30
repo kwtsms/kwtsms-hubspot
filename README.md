@@ -19,7 +19,7 @@ Send one-way A2P SMS messages to your HubSpot contacts from contact-based workfl
 ## Features
 
 - **Workflow Action**: "Send SMS via kwtSMS" action in HubSpot's workflow builder
-- **CRM Card**: SMS panel on contact records with quick send and message history
+- **CRM Card**: SMS panel on contact records to send an SMS and see the message history
 - **Gateway Settings**: Enter your kwtSMS API login; the app checks it and shows your balance
 - **Phone Normalization**: Handles all input formats including Arabic digits, country prefixes, spaces, dashes
 - **Message Cleaning**: Strips emojis, hidden characters, and HTML before sending
