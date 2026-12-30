@@ -109,11 +109,22 @@ const KEEP_DAYS = 30;
  */
 async function deleteRemovedPortals(now = Date.now()) {
   const db = getDatabase();
+  const rows = db.prepare('SELECT hubspot_portal_id AS id, removed_at FROM oauth_tokens').all();
   const removed = new Set();
-  for (const row of db.prepare('SELECT hubspot_portal_id AS id, removed_at FROM oauth_tokens').all()) {
+  for (const row of rows) {
     try {
-      if (!(await isUninstalled(row.id))) continue;
-      removed.add(row.id);
+      if (await isUninstalled(row.id)) removed.add(row.id);
+    } catch (e) {
+      console.error(`Removal check failed for portal ${row.id}: ${e.message}`);
+    }
+  }
+  // Every account refused at once points to a fault on our side, not to removals
+  if (rows.length > 1 && removed.size === rows.length) {
+    console.error(`HubSpot refused all ${rows.length} accounts: nothing deleted, check the app's client ID and secret`);
+    return removed;
+  }
+  for (const row of rows.filter(r => removed.has(r.id))) {
+    try {
       if (!row.removed_at) {
         db.prepare('UPDATE oauth_tokens SET removed_at = ? WHERE hubspot_portal_id = ?').run(new Date(now).toISOString(), row.id);
       } else if (now - Date.parse(row.removed_at) >= KEEP_DAYS * 86400000) {
@@ -121,7 +132,7 @@ async function deleteRemovedPortals(now = Date.now()) {
         console.log(`Portal ${row.id}: app removed ${KEEP_DAYS} days ago, stored data deleted`);
       }
     } catch (e) {
-      console.error(`Removal check failed for portal ${row.id}: ${e.message}`);
+      console.error(`Data removal failed for portal ${row.id}: ${e.message}`);
     }
   }
   return removed;

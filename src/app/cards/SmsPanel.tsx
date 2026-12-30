@@ -138,6 +138,7 @@ function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
             label="Phone Number"
             name="phone"
             value={phone}
+            onInput={(val: string) => setPhone(val)}
             onChange={(val: string) => setPhone(val)}
             placeholder="965XXXXXXXX"
           />
@@ -145,6 +146,7 @@ function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
             label="Message"
             name="message"
             value={message}
+            onInput={(val: string) => setMessage(val)}
             onChange={(val: string) => setMessage(val)}
             placeholder="Enter your SMS message..."
           />
