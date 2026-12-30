@@ -4,7 +4,7 @@
   "config": {
     "name": "kwtSMS - SMS Panel",
     "location": "crm.record.tab",
-    "entrypoint": "/app/extensions/sms-panel/SmsPanel.tsx",
+    "entrypoint": "/app/cards/SmsPanel.tsx",
     "objectTypes": ["contacts"]
   }
 }

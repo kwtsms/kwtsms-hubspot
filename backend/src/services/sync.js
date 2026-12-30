@@ -13,7 +13,8 @@ const { KwtSMS } = require('kwtsms');
 const { APP_NAME } = require('../kwtsms/app-name');
 const { getDatabase } = require('../config/database');
 const { decrypt } = require('../config/encryption');
-const { updateBalance, updateSenderIds, updateCoverage } = require('../models/settings');
+const { updateBalance, updateSenderIds, updateCoverage, setLoginRefused } = require('../models/settings');
+const { getAccessToken } = require('./hubspot');
 const { createLogger } = require('./logger');
 
 /**
@@ -50,8 +51,10 @@ async function syncPortal(portalId, username, password) {
     const result = await sms.senderids();
     if (result.result === 'OK' && result.senderids) {
       updateSenderIds(portalId, result.senderids);
+      setLoginRefused(portalId, false);
     } else {
       errors.push(`SenderID fetch error: ${result.code || 'unknown'}`);
+      if (result.code === 'ERR003') setLoginRefused(portalId, true);
     }
   } catch (e) {
     errors.push(`SenderID sync failed: ${e.message}`);
@@ -86,6 +89,16 @@ async function syncPortal(portalId, username, password) {
   return { success: errors.length === 0, balance, errors };
 }
 
+/** True only when HubSpot refuses the refresh token. Any other problem does not stop the sync. */
+async function isUninstalled(portalId) {
+  try {
+    await getAccessToken(portalId);
+    return false;
+  } catch (err) {
+    return Boolean(err.notInstalled);
+  }
+}
+
 /**
  * Run daily sync for all configured portals.
  * @returns {Promise<{ synced: number, failed: number }>}
@@ -103,6 +116,10 @@ async function syncAll() {
 
   for (const portal of portals) {
     try {
+      if (await isUninstalled(portal.hubspot_portal_id)) {
+        console.log(`Daily sync skipped for portal ${portal.hubspot_portal_id}: the app is not installed there`);
+        continue;
+      }
       const username = decrypt(portal.kwtsms_username);
       const password = decrypt(portal.kwtsms_password);
       const result = await syncPortal(portal.hubspot_portal_id, username, password);

@@ -13,7 +13,8 @@
 function errorHandler(err, req, res, _next) {
   // Log full error details server-side
   console.error(`[${new Date().toISOString()}] Error:`, {
-    message: err.message,
+    // a body parser error carries a piece of the request body: log its type only
+    message: err.type || err.message,
     stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
     path: req.path,
     method: req.method

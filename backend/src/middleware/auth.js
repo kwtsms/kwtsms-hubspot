@@ -65,6 +65,11 @@ function sessionCookie(portalId) {
   return v ? `${SESSION_COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}` : null;
 }
 
+/** Set-Cookie header value that ends the session. */
+function clearSessionCookie() {
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
 /** The portal id of a valid, unexpired session cookie, or null. */
 function readSession(req, now = Date.now()) {
   const key = sessionKey();
@@ -81,76 +86,65 @@ function readSession(req, now = Date.now()) {
   return pid;
 }
 
-/**
- * Middleware: verify HubSpot request signature (v3).
- * HubSpot signs workflow action callbacks with X-HubSpot-Signature-v3.
- * See: https://developers.hubspot.com/docs/api/webhooks#request-signatures
- *
- * In development mode, signature verification is skipped if CLIENT_SECRET is not set.
- */
-function verifyHubSpotSignature(req, res, next) {
-  const clientSecret = process.env.HUBSPOT_CLIENT_SECRET;
-
-  // Skip verification in dev if no secret configured
-  if (!clientSecret) {
-    if (process.env.NODE_ENV === 'production') {
-      console.error('HUBSPOT_CLIENT_SECRET not set in production, rejecting request');
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-    return next();
-  }
-
-  const signatureHeader = req.headers['x-hubspot-signature-v3'] || req.headers['x-hubspot-signature'];
-  const timestamp = req.headers['x-hubspot-request-timestamp'];
-
-  if (!signatureHeader) {
-    // No signature header means request is not from HubSpot
-    // Allow in dev for manual testing, reject in production
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-    return next();
-  }
-
-  // Reject requests older than 5 minutes to prevent replay attacks
-  if (timestamp) {
-    const requestTime = parseInt(timestamp, 10);
-    const now = Date.now();
-    if (Math.abs(now - requestTime) > 5 * 60 * 1000) {
-      return res.status(401).json({ error: 'Request expired' });
-    }
-  }
-
-  // v3 signature: HMAC SHA-256 of (method + url + body + timestamp)
-  try {
-    const rawBody = JSON.stringify(req.body);
-    const sourceString = `POST${req.protocol}://${req.get('host')}${req.originalUrl}${rawBody}${timestamp || ''}`;
-    const hash = crypto.createHmac('sha256', clientSecret).update(sourceString).digest('base64');
-
-    if (hash === signatureHeader) {
-      return next();
-    }
-
-    // Try v1 signature format as fallback: SHA-256 of (clientSecret + body)
-    const v1Source = clientSecret + rawBody;
-    const v1Hash = crypto.createHash('sha256').update(v1Source).digest('hex');
-    if (v1Hash === signatureHeader) {
-      return next();
-    }
-
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(401).json({ error: 'Invalid signature' });
-    }
-    // In dev, warn but allow
-    console.warn('HubSpot signature mismatch (dev mode, allowing)');
-    next();
-  } catch (err) {
-    console.error('Signature verification error:', err.message);
-    if (process.env.NODE_ENV === 'production') {
-      return res.status(401).json({ error: 'Authentication required' });
-    }
-    next();
-  }
+/** Constant-time string comparison. */
+function sameText(a, b) {
+  const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-module.exports = { requirePortalId, verifyHubSpotSignature, makeSession, sessionCookie, readSession };
+/**
+ * Middleware: accept only requests signed by HubSpot.
+ * v3: base64 HMAC SHA-256 of method + URL + body + timestamp, at most 5 minutes old.
+ * v2: hex SHA-256 of client secret + method + URL + body (what custom workflow actions send).
+ * See: https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/request-validation
+ *
+ * Needs req.rawBody (set in index.js). Without a client secret, requests pass only outside production.
+ */
+function verifyHubSpotSignature(req, res, next) {
+  const secret = process.env.HUBSPOT_CLIENT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV !== 'production') return next();
+    console.error('HUBSPOT_CLIENT_SECRET not set in production, rejecting request');
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+
+  const body = req.rawBody ? req.rawBody.toString('utf8') : '';
+  // Behind a proxy the app sees http, HubSpot signed the public https address
+  const origins = new Set([`https://${req.get('host')}`, `${req.protocol}://${req.get('host')}`]);
+  if (process.env.BASE_URL) origins.add(process.env.BASE_URL.replace(/\/+$/, ''));
+  // HubSpot signs the query with these characters decoded
+  const [path, ...query] = req.originalUrl.split('?');
+  const url = query.length === 0 ? path
+    : `${path}?${query.join('?').replace(/%(?:3A|2F|3F|40|21|24|27|28|29|2A|2C|3B)/gi, decodeURIComponent)}`;
+  const sources = [...origins].map(o => `${req.method}${o}${url}${body}`);
+
+  const v3 = req.headers['x-hubspot-signature-v3'];
+  const timestamp = req.headers['x-hubspot-request-timestamp'];
+  const fresh = /^\d+$/.test(timestamp || '') && Math.abs(Date.now() - Number(timestamp)) <= 5 * 60 * 1000;
+  if (v3 && fresh && sources.some(s =>
+    sameText(crypto.createHmac('sha256', secret).update(s + timestamp).digest('base64'), v3))) {
+    return next();
+  }
+
+  const v2 = req.headers['x-hubspot-signature'];
+  if (v2 && sources.some(s => sameText(crypto.createHash('sha256').update(secret + s).digest('hex'), v2))) {
+    return next();
+  }
+
+  return res.status(401).json({ error: 'Authentication required' });
+}
+
+/**
+ * Middleware for the CRM card: hubspot.fetch() adds portalId to the signed query.
+ * Mount after verifyHubSpotSignature. A repeated portalId is refused: only HubSpot may name the portal.
+ */
+function requireCardPortal(req, res, next) {
+  const { portalId } = req.query;
+  if (typeof portalId !== 'string' || !/^\d+$/.test(portalId)) {
+    return res.status(400).json({ error: 'Portal ID is required' });
+  }
+  req.portalId = portalId;
+  next();
+}
+
+module.exports = { requireCardPortal, requirePortalId, verifyHubSpotSignature, makeSession, sessionCookie, clearSessionCookie, readSession };

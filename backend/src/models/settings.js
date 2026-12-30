@@ -31,7 +31,8 @@ function getSettings(portalId) {
     coverage: JSON.parse(row.coverage || '[]'),
     gateway_enabled: Boolean(row.gateway_enabled),
     test_mode: Boolean(row.test_mode),
-    debug_logging: Boolean(row.debug_logging)
+    debug_logging: Boolean(row.debug_logging),
+    login_refused: Boolean(row.login_refused)
   };
 }
 
@@ -117,8 +118,8 @@ function upsertSettings(portalId, data) {
   } else {
     db.prepare(`
       INSERT INTO settings (hubspot_portal_id, kwtsms_username, kwtsms_password, sender_id,
-        available_sender_ids, coverage, balance, gateway_enabled, test_mode, debug_logging)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        available_sender_ids, coverage, balance, gateway_enabled, test_mode, debug_logging, default_country_code, last_sync)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       portalId,
       encrypt(data.kwtsms_username || ''),
@@ -129,7 +130,9 @@ function upsertSettings(portalId, data) {
       data.balance || 0,
       data.gateway_enabled ? 1 : 0,
       data.test_mode !== false ? 1 : 0, // default test mode on
-      data.debug_logging ? 1 : 0
+      data.debug_logging ? 1 : 0,
+      data.default_country_code || '',
+      data.last_sync || null
     );
   }
 
@@ -169,7 +172,18 @@ function updateCoverage(portalId, coverage) {
     .run(JSON.stringify(coverage), portalId);
 }
 
+/**
+ * Remember whether kwtSMS refused the stored login, so the admin page can say it.
+ * @param {string} portalId
+ * @param {boolean} refused
+ */
+function setLoginRefused(portalId, refused) {
+  getDatabase().prepare('UPDATE settings SET login_refused = ? WHERE hubspot_portal_id = ?')
+    .run(refused ? 1 : 0, portalId);
+}
+
 module.exports = {
+  setLoginRefused,
   getSettings,
   getSettingsMasked,
   upsertSettings,

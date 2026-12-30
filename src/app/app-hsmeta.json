@@ -2,7 +2,7 @@
   "uid": "kwtsms_hubspot_app",
   "type": "app",
   "config": {
-    "name": "kwtSMS for HubSpot",
+    "name": "kwtSMS",
     "description": "Send SMS notifications to your HubSpot contacts via kwtSMS gateway. Supports Arabic and English, workflow automation, and SMS delivery logging.",
     "distribution": "marketplace",
     "auth": {
@@ -10,17 +10,13 @@
       "redirectUrls": ["https://hspot.kwtsms.com/api/oauth/callback"],
       "requiredScopes": [
         "oauth",
-        "crm.objects.contacts.read",
-        "crm.objects.contacts.write",
-        "crm.objects.deals.read"
+        "crm.objects.contacts.read"
       ],
-      "optionalScopes": [
-        "crm.objects.companies.read"
-      ],
+      "optionalScopes": [],
       "conditionallyRequiredScopes": []
     },
     "permittedUrls": {
-      "fetch": ["https://www.kwtsms.com", "https://hspot.kwtsms.com"],
+      "fetch": ["https://hspot.kwtsms.com/api/card/"],
       "iframe": [],
       "img": ["https://www.kwtsms.com"]
     },

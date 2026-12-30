@@ -1,12 +1,10 @@
 /**
  * CRM Card: SMS Panel on contact records.
- * Shows gateway status, quick send form, and SMS history for the contact.
+ * Shows gateway status, send form, and SMS history for the contact.
  *
  * Related files:
  *   - sms-panel-hsmeta.json: card configuration
- *   - ../../app.functions/get-sms-history.js: fetches SMS logs
- *   - ../../app.functions/send-sms.js: sends SMS from card
- *   - ../../app.functions/get-settings.js: fetches gateway status
+ *   - backend/src/routes/card.js: gateway state, history, send
  */
 
 import { hubspot } from '@hubspot/ui-extensions';
@@ -17,94 +15,87 @@ import {
   TextArea,
   Flex,
   Divider,
-  Badge,
+  StatusTag,
   Alert,
+  Link,
   EmptyState,
   LoadingSpinner
 } from '@hubspot/ui-extensions';
 import { useState, useEffect } from 'react';
 
+const API = 'https://hspot.kwtsms.com/api/card/contact/';
+// Signs the user in through HubSpot, then opens the settings page
+const SETTINGS = 'https://hspot.kwtsms.com/api/oauth/install';
+
 // Main entry point
-hubspot.extend(({ context, runServerlessFunction, actions }) => (
+hubspot.extend(({ context, actions }) => (
   <SmsPanel
     context={context}
-    runServerless={runServerlessFunction}
     sendAlert={actions.addAlert}
+    readContact={actions.fetchCrmObjectProperties}
   />
 ));
 
 interface SmsPanelProps {
   context: any;
-  runServerless: (opts: { name: string; parameters?: Record<string, any> }) => Promise<any>;
-  sendAlert: (alert: { type: string; message: string }) => void;
+  sendAlert: (alert: { type: 'success' | 'danger' | 'warning' | 'info'; message: string }) => void;
+  readContact: (properties: string[]) => Promise<Record<string, string>>;
 }
 
-function SmsPanel({ context, runServerless, sendAlert }: SmsPanelProps) {
+function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [gateway, setGateway] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const url = API + context.crm.objectId;
 
-  // Load gateway status and SMS history on mount
   useEffect(() => {
     loadData();
+    // Fill in the contact's number; the field stays empty when it cannot be read, or when the user typed first
+    readContact(['mobilephone', 'phone'])
+      .then((c) => setPhone((typed) => typed || c.mobilephone || c.phone || ''))
+      .catch(() => {});
   }, []);
 
   async function loadData() {
-    setLoading(true);
     try {
-      const [settingsRes, historyRes] = await Promise.all([
-        runServerless({ name: 'getSettings', parameters: {} }),
-        runServerless({
-          name: 'getSmsHistory',
-          parameters: { contactId: String(context.crm.objectId) }
-        })
-      ]);
-
-      if (settingsRes?.response) {
-        setGateway(settingsRes.response);
-      }
-      if (historyRes?.response?.logs) {
-        setHistory(historyRes.response.logs);
-      }
+      const res = await hubspot.fetch(url);
+      if (!res.ok) throw new Error(`status ${res.status}`);
+      const data = await res.json();
+      setGateway(data.gateway);
+      setHistory(data.logs);
+      setLoadError(false);
     } catch (err) {
       console.error('Failed to load data:', err);
+      setLoadError(true);
     }
     setLoading(false);
   }
 
   async function handleSend() {
-    if (!phone || !message) {
-      sendAlert({ type: 'warning', message: 'Phone number and message are required' });
-      return;
-    }
-
     setSending(true);
+    // HubSpot repeats a lost request once: the same id sends one SMS
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
     try {
-      const result = await runServerless({
-        name: 'sendSms',
-        parameters: {
-          phone,
-          message,
-          contactId: String(context.crm.objectId)
-        }
-      });
-
-      if (result?.response?.success) {
-        sendAlert({ type: 'success', message: 'SMS sent successfully' });
-        setMessage('');
-        loadData(); // Refresh history
-      } else {
+      const res = await hubspot.fetch(`${url}/send`, { method: 'POST', timeout: 60000, body: { phone, message, requestId } });
+      const data = await res.json();
+      if (data.success) {
         sendAlert({
-          type: 'danger',
-          message: result?.response?.error || 'Failed to send SMS'
+          type: 'success',
+          message: gateway.testMode ? 'SMS sent in test mode, it is not delivered' : 'SMS sent'
         });
+        setMessage('');
+      } else {
+        sendAlert({ type: 'danger', message: data.error || 'Failed to send SMS' });
       }
     } catch (err) {
-      sendAlert({ type: 'danger', message: 'Failed to send SMS' });
+      // No answer does not mean not sent
+      sendAlert({ type: 'danger', message: 'The send could not be confirmed. Check the SMS history before sending again.' });
     }
+    await loadData();
     setSending(false);
   }
 
@@ -112,15 +103,23 @@ function SmsPanel({ context, runServerless, sendAlert }: SmsPanelProps) {
     return <LoadingSpinner label="Loading SMS panel..." />;
   }
 
+  if (loadError && !gateway) {
+    return (
+      <Alert title="Could not load the SMS panel" variant="danger">
+        Reload the page. If it stays, open the <Link href={SETTINGS}>kwtSMS settings</Link> and sign in again.
+      </Alert>
+    );
+  }
+
   return (
     <Flex direction="column" gap="medium">
       {/* Gateway Status Bar */}
       <Flex direction="row" gap="small" align="center">
-        <Badge variant={gateway?.connected ? 'success' : 'danger'}>
+        <StatusTag variant={gateway?.connected ? 'success' : 'danger'}>
           {gateway?.connected ? 'Connected' : 'Disconnected'}
-        </Badge>
+        </StatusTag>
         {gateway?.testMode && (
-          <Badge variant="warning">Test Mode</Badge>
+          <StatusTag variant="warning">Test Mode</StatusTag>
         )}
         {gateway?.connected && (
           <Text format={{ fontWeight: 'bold' }}>
@@ -131,16 +130,15 @@ function SmsPanel({ context, runServerless, sendAlert }: SmsPanelProps) {
 
       <Divider />
 
-      {/* Quick Send Form */}
+      {/* Send form */}
       {gateway?.connected && gateway?.enabled ? (
         <Flex direction="column" gap="small">
-          <Text format={{ fontWeight: 'bold' }}>Quick Send SMS</Text>
+          <Text format={{ fontWeight: 'bold' }}>Send SMS</Text>
           <Input
             label="Phone Number"
             name="phone"
             value={phone}
             onChange={(val: string) => setPhone(val)}
-            // 2026-11-05 11:11 +03: placeholder 965XXXXXXXX replaces a sample mobile number that belongs to a real person, int-testnumber
             placeholder="965XXXXXXXX"
           />
           <TextArea
@@ -151,7 +149,7 @@ function SmsPanel({ context, runServerless, sendAlert }: SmsPanelProps) {
             placeholder="Enter your SMS message..."
           />
           <Text variant="microcopy">
-            Sender: {gateway?.senderId || 'KWT-SMS'}
+            Sender ID: {gateway?.senderId || 'KWT-SMS'}
           </Text>
           <Button
             variant="primary"
@@ -164,8 +162,9 @@ function SmsPanel({ context, runServerless, sendAlert }: SmsPanelProps) {
       ) : (
         <Alert title="Gateway not ready" variant="warning">
           {!gateway?.connected
-            ? 'Configure your kwtSMS credentials in the app settings.'
-            : 'The SMS gateway is currently disabled.'}
+            ? 'Enter your kwtSMS API username and password in the '
+            : 'SMS is off. Turn on SMS Enabled in the '}
+          <Link href={SETTINGS}>kwtSMS settings</Link>.
         </Alert>
       )}
 
@@ -182,20 +181,17 @@ function SmsPanel({ context, runServerless, sendAlert }: SmsPanelProps) {
           {history.map((log: any) => (
             <Flex
               key={log.id}
-              direction="row"
-              justify="between"
-              align="center"
+              direction="column"
+              gap="flush"
             >
-              <Flex direction="column" gap="flush">
                 <Text>
-                  {log.message_text?.substring(0, 60)}
-                  {log.message_text?.length > 60 ? '...' : ''}
+                  {log.message?.substring(0, 60)}
+                  {log.message?.length > 60 ? '...' : ''}
                 </Text>
                 <Text variant="microcopy">
-                  {new Date(log.created_at).toLocaleString()}
+                  {new Date(log.createdAt).toLocaleString('en-GB')}
                 </Text>
-              </Flex>
-              <Badge
+              <StatusTag
                 variant={
                   log.status === 'sent'
                     ? 'success'
@@ -204,8 +200,8 @@ function SmsPanel({ context, runServerless, sendAlert }: SmsPanelProps) {
                     : 'default'
                 }
               >
-                {log.status}
-              </Badge>
+                {log.testMode && log.status === 'sent' ? 'sent (test)' : log.status}
+              </StatusTag>
             </Flex>
           ))}
         </Flex>

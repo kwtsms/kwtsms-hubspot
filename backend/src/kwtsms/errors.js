@@ -22,7 +22,6 @@ const ERROR_SEVERITY = {
   ERR002: { severity: 'high', action: 'check_integration', retryable: false },
   ERR003: { severity: 'critical', action: 'check_credentials', retryable: false },
   ERR004: { severity: 'critical', action: 'contact_support', retryable: false },
-  ERR005: { severity: 'critical', action: 'contact_support', retryable: false },
   ERR006: { severity: 'low', action: 'check_phone_numbers', retryable: false },
   ERR007: { severity: 'low', action: 'reduce_batch_size', retryable: false },
   ERR008: { severity: 'high', action: 'check_sender_id', retryable: false },
@@ -46,7 +45,17 @@ const ERROR_SEVERITY = {
   ERR030: { severity: 'medium', action: 'delete_from_queue', retryable: false },
   ERR031: { severity: 'high', action: 'review_message_content', retryable: false },
   ERR032: { severity: 'high', action: 'review_message_content', retryable: false },
-  ERR033: { severity: 'high', action: 'contact_support', retryable: false }
+  ERR033: { severity: 'high', action: 'contact_support', retryable: false },
+  ERR035: { severity: 'high', action: 'wait_for_daily_reset', retryable: false },
+  ERR036: { severity: 'low', action: 'remove_emoji', retryable: false },
+  // Message text comes from the kwtsms library API_ERRORS.
+  ERR037: { severity: 'high', action: 'use_https', retryable: false },
+  ERR038: { severity: 'low', action: 'do_not_send_again', retryable: false }
+};
+
+// Codes that the installed kwtsms library does not list yet.
+const EXTRA_ERRORS = {
+  ERR038: 'This number does not accept SMS from kwtSMS. Nothing was charged. Do not send to it again.'
 };
 
 /**
@@ -57,7 +66,7 @@ const ERROR_SEVERITY = {
  */
 function getErrorInfo(code) {
   const severity = ERROR_SEVERITY[code] || { severity: 'low', action: 'check_logs', retryable: false };
-  const message = API_ERRORS[code] || `Unknown error: ${code}`;
+  const message = API_ERRORS[code] || EXTRA_ERRORS[code] || `Unknown error: ${code}`;
 
   return {
     code,

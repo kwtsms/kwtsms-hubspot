@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- 2026-12-06 09:31 +03: page is hosted by us (opened from the OAuth redirect, not inside HubSpot), so it follows the OS light/dark setting; HubSpot has no theme API for UI extensions, #2225 -->
   <meta name="color-scheme" content="light dark">
-  <title>kwtSMS for HubSpot - Admin</title>
+  <title>kwtSMS settings</title>
   <style>
     :root {
       --primary: #FFA200;
@@ -117,7 +117,7 @@
     .toggle {
       position: relative; width: 44px; height: 24px;
       background: var(--border); border-radius: 12px;
-      cursor: pointer; transition: background 0.2s;
+      cursor: pointer; transition: background 0.2s; border: 0; padding: 0; flex-shrink: 0;
     }
     .toggle.on { background: var(--success); }
     .toggle::after {
@@ -200,7 +200,8 @@
       <div class="panel">
         <h2>Gateway Configuration</h2>
         <!-- Login form (shown when not connected) -->
-        <div id="gateway-login">
+        <div class="alert alert-danger" id="login-refused" role="alert" style="display:none">kwtSMS refuses the saved API login, so no SMS is sent. Enter your API username and API password again. If they are right, contact kwtSMS support. The balance below is from the last good check.</div>
+        <div id="gateway-login" style="margin-bottom:16px">
           <div class="form-row">
             <div class="form-group"><label>API Username</label><input type="text" id="input-username" placeholder="Your kwtSMS API username"></div>
             <div class="form-group"><label>API Password</label><input type="password" id="input-password" placeholder="Your kwtSMS API password"></div>
@@ -244,9 +245,9 @@
       </div>
       <div class="panel" id="general-settings" style="display:none">
         <h2>General Settings</h2>
-        <div class="toggle-group"><div class="toggle" id="toggle-enabled"></div><span>SMS Enabled</span></div>
-        <div class="toggle-group"><div class="toggle on" id="toggle-testmode"></div><span>Test Mode</span></div>
-        <div class="toggle-group"><div class="toggle" id="toggle-debug"></div><span>Debug Logging</span></div>
+        <div class="toggle-group"><button type="button" role="switch" aria-checked="false" aria-label="SMS Enabled" class="toggle" id="toggle-enabled"></button><span>SMS Enabled</span></div>
+        <div class="toggle-group"><button type="button" role="switch" aria-checked="true" aria-label="Test Mode" class="toggle on" id="toggle-testmode"></button><span>Test Mode</span></div>
+        <div class="toggle-group"><button type="button" role="switch" aria-checked="false" aria-label="Debug Logging" class="toggle" id="toggle-debug"></button><span>Debug Logging</span></div>
       </div>
       <div class="panel" id="test-sms-panel" style="display:none">
         <h2>Test SMS</h2>
@@ -275,6 +276,11 @@
         <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px">Permanently delete all SMS logs for this portal. This action cannot be undone. All delivery history, message records, and send statistics will be lost.</p>
         <button class="btn btn-danger" id="btn-clear-logs">Delete All Logs</button>
       </div>
+      <div class="panel" style="border-color:var(--danger);border-width:2px">
+        <h2 style="color:var(--danger)">Uninstall</h2>
+        <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px">Removes the app from this HubSpot account and deletes everything we store for it: kwtSMS login, HubSpot access, settings and logs. Workflows with the kwtSMS action stop sending. This action cannot be undone.</p>
+        <button class="btn btn-danger" id="btn-uninstall">Uninstall and Delete Data</button>
+      </div>
     </div>
 
     <!-- HELP -->
@@ -284,9 +290,9 @@
         <div class="help-step"><div class="step-num">1</div><div class="step-text">Sign up for a kwtSMS account at <a href="https://www.kwtsms.com" target="_blank" rel="noopener">kwtsms.com</a></div></div>
         <div class="help-step"><div class="step-num">2</div><div class="step-text">Get your <strong>API credentials</strong> from your kwtSMS account settings (not your mobile number)</div></div>
         <div class="help-step"><div class="step-num">3</div><div class="step-text">Go to the <strong>Settings</strong> tab above and enter your API username and password</div></div>
-        <div class="help-step"><div class="step-num">4</div><div class="step-text">Click <strong>Test Connection</strong> to verify your credentials work</div></div>
-        <div class="help-step"><div class="step-num">5</div><div class="step-text">Select your <strong>Sender ID</strong> from the dropdown (must be pre-approved by kwtSMS)</div></div>
-        <div class="help-step"><div class="step-num">6</div><div class="step-text">Enable the gateway and create a <strong>HubSpot workflow</strong> with the "Send SMS via kwtSMS" action</div></div>
+        <div class="help-step"><div class="step-num">4</div><div class="step-text">Click <strong>Login</strong>. The page shows your balance when the login works</div></div>
+        <div class="help-step"><div class="step-num">5</div><div class="step-text">Select your <strong>Sender ID</strong> from the dropdown (must be pre-approved by kwtSMS) and click <strong>Save</strong></div></div>
+        <div class="help-step"><div class="step-num">6</div><div class="step-text">Turn on <strong>SMS Enabled</strong>, turn off <strong>Test Mode</strong> when you are ready, and create a <strong>HubSpot workflow</strong> with the "Send SMS via kwtSMS" action</div></div>
       </div>
       <div class="panel">
         <h2>Important Notes</h2>
@@ -335,8 +341,11 @@
     return e;
   }
 
+  // The database stores UTC without a zone mark. One date format: the page is in English
+  const when = (s) => new Date(/Z$/.test(s) ? s : s.replace(' ', 'T') + 'Z').toLocaleString('en-GB');
+
   // Tab switching
-  document.querySelectorAll('.tab').forEach(tab => {
+  document.querySelectorAll('.tab[data-tab]').forEach(tab => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
@@ -359,10 +368,14 @@
     const res = await fetch(API_BASE + path, {
       ...rest,
       headers: { 'Content-Type': 'application/json', ...extraHeaders }
-    });
+    }).catch(() => null);
+    if (!res) return { error: 'No connection to the server. Try again in a moment.' };
     // 2026-12-01 08:31 +03: no or expired session: sign in again through HubSpot (#1958)
     if (res.status === 401) { window.location.href = '/api/oauth/install'; return {}; }
-    return res.json();
+    // A proxy or a limit may answer without JSON; callers show data.error
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok && !data.error) data.error = 'The server did not answer. Try again in a moment.';
+    return data;
   }
 
   // Dashboard
@@ -377,7 +390,7 @@
 
     // Gateway badges (safe DOM creation)
     const badges = document.getElementById('gateway-badges');
-    const syncText = gw.lastSync ? new Date(gw.lastSync).toLocaleString() : 'Never';
+    const syncText = gw.lastSync ? when(gw.lastSync) : 'Never';
     function dot(color) {
       return el('span', { style: 'display:inline-block;width:8px;height:8px;border-radius:50%;background:' + color + ';margin-right:6px;flex-shrink:0' });
     }
@@ -395,18 +408,24 @@
 
   // Settings
   async function loadSettings() {
-    settings = await api('/api/settings/' + PORTAL_ID);
-    document.getElementById('toggle-enabled').className = 'toggle' + (settings.gateway_enabled ? ' on' : '');
-    document.getElementById('toggle-testmode').className = 'toggle' + (settings.test_mode ? ' on' : '');
-    document.getElementById('toggle-debug').className = 'toggle' + (settings.debug_logging ? ' on' : '');
+    const fresh = await api('/api/settings/' + PORTAL_ID);
+    if (fresh.error) { showAlert('danger', fresh.error); return; }
+    settings = fresh;
+    [['enabled', settings.gateway_enabled], ['testmode', settings.test_mode], ['debug', settings.debug_logging]].forEach(([id, on]) => {
+      const t = document.getElementById('toggle-' + id);
+      t.className = 'toggle' + (on ? ' on' : '');
+      t.setAttribute('aria-checked', String(Boolean(on)));
+    });
 
     const isConnected = settings.kwtsms_username && settings.kwtsms_username !== '';
-    document.getElementById('gateway-login').style.display = isConnected ? 'none' : 'block';
+    const refused = Boolean(isConnected && settings.login_refused);
+    document.getElementById('login-refused').style.display = refused ? 'block' : 'none';
+    document.getElementById('gateway-login').style.display = isConnected && !refused ? 'none' : 'block';
     document.getElementById('gateway-connected').style.display = isConnected ? 'block' : 'none';
     document.getElementById('general-settings').style.display = isConnected ? 'block' : 'none';
     document.getElementById('test-sms-panel').style.display = isConnected ? 'block' : 'none';
     if (isConnected && !document.getElementById('test-message').value) {
-      document.getElementById('test-message').value = 'kwtSMS HubSpot gateway test at ' + new Date().toLocaleString();
+      document.getElementById('test-message').value = 'kwtSMS HubSpot gateway test at ' + when(new Date().toISOString());
     }
 
     if (isConnected) {
@@ -442,10 +461,12 @@
   }
 
   async function toggleSetting(key) {
-    settings[key] = !settings[key];
-    await api('/api/settings/' + PORTAL_ID, { method: 'POST', body: JSON.stringify({ [key]: settings[key] }) });
+    const result = await api('/api/settings/' + PORTAL_ID, { method: 'POST', body: JSON.stringify({ [key]: !settings[key] }) });
+    if (!result.success) { showAlert('danger', result.error || 'Not saved'); return; }
+    const names = { gateway_enabled: 'SMS', test_mode: 'Test Mode', debug_logging: 'Debug Logging' };
+    showAlert('success', names[key] + (result.settings[key] ? ' is on' : ' is off'));
     loadSettings();
-    showAlert('success', key.replace(/_/g, ' ') + ' updated');
+    loadDashboard();
   }
 
   async function gatewayLogin() {
@@ -464,13 +485,14 @@
       loadSettings();
       loadDashboard();
     } else {
-      showAlert('danger', 'Invalid credentials. Check your API username and password.');
+      showAlert('danger', result.error || 'Login failed. Try again in a minute.');
     }
   }
 
   async function gatewayLogout() {
     if (!confirm('Disconnect the gateway? You will need to login again.')) return;
-    await api('/api/settings/' + PORTAL_ID + '/logout', { method: 'POST' });
+    const result = await api('/api/settings/' + PORTAL_ID + '/logout', { method: 'POST' });
+    if (!result.success) { showAlert('danger', result.error || 'Not disconnected'); return; }
     showAlert('success', 'Gateway disconnected');
     loadSettings();
     loadDashboard();
@@ -490,7 +512,9 @@
   async function saveGatewaySettings() {
     const senderId = document.getElementById('select-senderid').value;
     const countryCode = document.getElementById('select-countrycode').value;
-    await api('/api/settings/' + PORTAL_ID, { method: 'POST', body: JSON.stringify({ sender_id: senderId, default_country_code: countryCode }) });
+    const result = await api('/api/settings/' + PORTAL_ID, { method: 'POST', body: JSON.stringify({ sender_id: senderId, default_country_code: countryCode }) });
+    if (!result.success) { showAlert('danger', result.error || 'Not saved'); return; }
+    loadDashboard();
     showAlert('success', 'Settings saved: Sender ID=' + senderId + (countryCode ? ', Country=+' + countryCode : ''));
   }
 
@@ -504,11 +528,11 @@
         const msgPreview = (l.message_text || '').substring(0, 40) + ((l.message_text || '').length > 40 ? '...' : '');
         const statusClass = l.status === 'sent' ? 'badge-success' : l.status === 'failed' ? 'badge-danger' : 'badge-warning';
         tbody.appendChild(el('tr', {}, [
-          el('td', { textContent: new Date(l.created_at).toLocaleString() }),
+          el('td', { textContent: when(l.created_at) }),
           el('td', { textContent: l.recipient_phone }),
           el('td', { textContent: msgPreview }),
           el('td', { textContent: String(l.points_charged || 0) }),
-          el('td', {}, [el('span', { className: 'badge ' + statusClass, textContent: l.status })])
+          el('td', {}, [el('span', { className: 'badge ' + statusClass, textContent: l.status === 'sent' && l.test_mode ? 'sent (test)' : l.status })])
         ]));
       });
     } else {
@@ -518,9 +542,18 @@
 
   async function clearLogs() {
     if (!confirm('Clear all SMS logs? This cannot be undone.')) return;
-    await api('/api/logs/' + PORTAL_ID + '/sms', { method: 'DELETE' });
+    const result = await api('/api/logs/' + PORTAL_ID + '/sms', { method: 'DELETE' });
+    if (!result.success) { showAlert('danger', result.error || 'Not cleared'); return; }
     showAlert('success', 'Logs cleared');
     loadLogs();
+  }
+
+  async function uninstallApp() {
+    if (!confirm('Uninstall kwtSMS from this HubSpot account and delete all its data? This cannot be undone.')) return;
+    const result = await api('/api/settings/' + PORTAL_ID + '/uninstall', { method: 'POST' });
+    if (!result.success) { showAlert('danger', result.error || 'Not uninstalled'); return; }
+    alert('kwtSMS is uninstalled and its data is deleted.');
+    window.location.href = '/';
   }
 
   async function sendTestSms() {
@@ -552,6 +585,7 @@
   document.getElementById('btn-reload').addEventListener('click', reloadGateway);
   document.getElementById('btn-logout').addEventListener('click', gatewayLogout);
   document.getElementById('btn-clear-logs').addEventListener('click', clearLogs);
+  document.getElementById('btn-uninstall').addEventListener('click', uninstallApp);
   document.getElementById('btn-test-sms').addEventListener('click', sendTestSms);
 
   loadDashboard();

@@ -56,36 +56,70 @@
           "type": "enumeration",
           "fieldType": "select",
           "options": [
-            { "value": "KWT-SMS", "label": "KWT-SMS (test)" },
-            { "value": "AL-Nawadi", "label": "AL-Nawadi" },
-            { "value": "Ordarat.Co", "label": "Ordarat.Co" }
+            { "value": "KWT-SMS", "label": "KWT-SMS (test)" }
           ]
         },
         "supportedValueTypes": ["STATIC_VALUE"],
         "isRequired": false
       }
     ],
+    "outputFields": [
+      {
+        "typeDefinition": {
+          "name": "status",
+          "type": "string",
+          "fieldType": "text"
+        }
+      },
+      {
+        "typeDefinition": {
+          "name": "msgId",
+          "type": "string",
+          "fieldType": "text"
+        }
+      },
+      {
+        "typeDefinition": {
+          "name": "error",
+          "type": "string",
+          "fieldType": "text"
+        }
+      },
+      {
+        "typeDefinition": {
+          "name": "pointsCharged",
+          "type": "number",
+          "fieldType": "number"
+        }
+      }
+    ],
     "labels": {
       "en": {
         "actionName": "Send SMS via kwtSMS",
         "actionDescription": "Send an SMS message to a contact using the kwtSMS gateway",
-        "actionCardContent": "Send SMS to {{phone_property}}",
+        "actionCardContent": "Send SMS to {{phone_number}}",
         "inputFieldLabels": {
           "phone_property": "Phone property (deprecated)",
           "phone_number": "Phone number",
           "message": "Message",
-          "sender_id": "Sender ID (text, deprecated)",
-          "sender_name": "Sender ID"
+          "sender_id": "Sender ID",
+          "sender_name": "Test Sender ID (deprecated)"
+        },
+        "outputFieldLabels": {
+          "status": "SMS status",
+          "msgId": "kwtSMS message ID",
+          "error": "Error",
+          "pointsCharged": "Credits used"
         },
         "inputFieldDescriptions": {
           "phone_property": "Deprecated, use Phone number field instead",
           "phone_number": "Select the contact property that contains the phone number",
           "message": "The SMS message to send. Use personalization tokens like {{contact.firstname}}",
-          "sender_id": "Leave empty, use Sender ID dropdown instead",
-          "sender_name": "Select the sender ID for this SMS"
+          "sender_id": "Type your approved Sender ID. Leave empty to use the one saved in the kwtSMS settings",
+          "sender_name": "Leave empty. It overrides the Sender ID field"
         }
       }
     },
-    "objectTypes": ["CONTACT"]
+    "objectTypes": ["0-1"]
   }
 }

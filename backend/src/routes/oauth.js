@@ -3,13 +3,14 @@
  * Handles app installation authorization and token management.
  *
  * Related files:
- *   - ../models/oauth-token.js: token storage
+ *   - ../services/hubspot.js: token exchange and storage
  *   - ../middleware/auth.js: token validation
  */
 
 const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
+const { exchangeCode } = require('../services/hubspot');
 
 // OAuth state (RFC 6749 10.12): a random value in a short-lived cookie, echoed by HubSpot and checked on the callback,
 // so a callback started by someone else's link is refused.
@@ -25,11 +26,10 @@ function stateMatches(req) {
 const CLIENT_ID = process.env.HUBSPOT_CLIENT_ID;
 const CLIENT_SECRET = process.env.HUBSPOT_CLIENT_SECRET;
 const REDIRECT_URI = process.env.HUBSPOT_REDIRECT_URI || 'http://localhost:3001/api/oauth/callback';
+// Keep equal to requiredScopes in src/app/app-hsmeta.json
 const SCOPES = [
   'oauth',
-  'crm.objects.contacts.read',
-  'crm.objects.contacts.write',
-  'crm.objects.deals.read'
+  'crm.objects.contacts.read'
 ].join(' ');
 
 /**
@@ -75,25 +75,7 @@ router.get('/callback', async (req, res) => {
   }
 
   try {
-    const { Client } = require('@hubspot/api-client');
-    const hubspotClient = new Client();
-
-    const tokenResponse = await hubspotClient.oauth.tokensApi.create(
-      'authorization_code',
-      code,
-      REDIRECT_URI,
-      CLIENT_ID,
-      CLIENT_SECRET
-    );
-
-    // Get portal ID from access token info
-    const tokenInfo = await hubspotClient.oauth.accessTokensApi.get(tokenResponse.accessToken);
-    const portalId = String(tokenInfo.hubId);
-
-    // Save tokens
-    const oauthTokens = require('../models/oauth-token');
-    const expiresAt = new Date(Date.now() + tokenResponse.expiresIn * 1000).toISOString();
-    oauthTokens.saveTokens(portalId, tokenResponse.accessToken, tokenResponse.refreshToken, expiresAt);
+    const portalId = await exchangeCode(code, REDIRECT_URI);
 
     // Initialize settings for this portal if not exist
     const settings = require('../models/settings');

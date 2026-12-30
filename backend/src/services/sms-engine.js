@@ -26,11 +26,15 @@ const { KwtSMS, maskPhone } = require('kwtsms');
 // 2026-11-05 14:59 +03: app token for the User-Agent, #939.
 const { APP_NAME } = require('../kwtsms/app-name');
 const { verifyPhone, checkCoverage, deduplicateNumbers } = require('../kwtsms/verify');
+const { addCountryCode } = require('../kwtsms/normalize');
 const { cleanMessage, getMessageInfo } = require('../kwtsms/clean');
 const { getErrorInfo, isBalanceError, isCriticalError } = require('../kwtsms/errors');
-const { getSettings, updateBalance, upsertSettings, updateSenderIds, updateCoverage } = require('../models/settings');
+const { getSettings, updateBalance, upsertSettings, updateSenderIds, updateCoverage, setLoginRefused } = require('../models/settings');
 const smsLog = require('../models/sms-log');
 const { createLogger } = require('./logger');
+
+const BATCH_SIZE = 200; // numbers per request in the kwtsms library
+const UNCONFIRMED_TEXT = 'The send could not be confirmed. Check the SMS log or your kwtSMS account before sending again.';
 
 /**
  * Send SMS to one or more recipients through the full validation pipeline.
@@ -77,7 +81,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
   const rejected = [];
 
   for (let raw of rawNumbers) {
-    let result = verifyPhone(raw);
+    let result = verifyPhone(addCountryCode(raw, defaultCC));
 
     // If valid but no country code detected, or invalid, try prepending default CC
     if (defaultCC && (!result.countryCode || !result.valid)) {
@@ -131,7 +135,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
     });
     return {
       success: false,
-      error: 'No valid recipients after filtering',
+      error: rejected.length === 1 ? rejected[0].reason : 'No valid recipients after filtering',
       rejected,
       sent: 0,
       skippedAll: true
@@ -154,7 +158,15 @@ async function send(portalId, recipients, message, senderId, options = {}) {
 
   logger.debug('sms-engine.send', `Message: ${msgInfo.charCount} chars, ${msgInfo.pageCount} page(s), ${msgInfo.encoding}`);
 
-  // 9. Check balance
+  // 9. Check balance. The saved zero may be old: ask kwtSMS once, the customer may have bought credits
+  if (settings.balance <= 0) {
+    const fresh = await new KwtSMS(settings.kwtsms_username, settings.kwtsms_password, { logFile: '', appName: APP_NAME })
+      .balance().catch(() => null);
+    if (fresh > 0) {
+      settings.balance = fresh;
+      updateBalance(portalId, fresh);
+    }
+  }
   if (settings.balance <= 0) {
     logger.error('sms-engine.send', 'Send blocked: zero balance', { balance: settings.balance });
 
@@ -192,7 +204,66 @@ async function send(portalId, recipients, message, senderId, options = {}) {
     pages: msgInfo.pageCount
   });
 
-  const result = await sms.send(unique, cleaned);
+  let result;
+  try {
+    result = await sms.send(unique, cleaned);
+  } catch (err) {
+    result = { result: 'ERROR', code: 'UNKNOWN_OUTCOME', description: err.message };
+  }
+
+  // A batch is refused (ERRxxx) or never reached kwtSMS (NETWORK); anything else but OK may have been sent
+  const batchOf = i => Math.floor(i / BATCH_SIZE) + 1;
+  const failureOf = i => result.bulk ? result.errors.find(e => e.batch === batchOf(i)) : null;
+  const codes = unique.map((_, i) => {
+    if (!result.bulk) return result.result === 'OK' ? null : (result.code || 'UNKNOWN_OUTCOME');
+    const failed = failureOf(i);
+    return failed ? failed.code : null;
+  });
+  const descOf = i => failureOf(i)?.description ?? result.description;
+  // 'msg-ids' lists the accepted batches only, in order
+  const msgIdOf = i => {
+    if (codes[i] !== null) return null;
+    if (!result.bulk) return result['msg-id'] || null;
+    const failedBefore = result.errors.filter(e => e.batch < batchOf(i)).length;
+    return result['msg-ids'][batchOf(i) - 1 - failedBefore] || null;
+  };
+  const isUnknown = code => code !== null && code !== 'NETWORK' && !/^ERR\d{3}$/.test(code);
+
+  if (codes.some(isUnknown)) {
+    const balance = result['balance-after'];
+    if (balance != null) updateBalance(portalId, balance);
+
+    unique.forEach((phone, i) => {
+      smsLog.createLog({
+        hubspot_portal_id: portalId,
+        hubspot_contact_id: contactId,
+        recipient_phone: phone,
+        message_text: cleaned,
+        sender_id: senderId || settings.sender_id,
+        source,
+        test_mode: settings.test_mode,
+        status: codes[i] === null ? 'sent' : isUnknown(codes[i]) ? 'unconfirmed' : 'failed',
+        kwtsms_error_code: codes[i],
+        kwtsms_error_desc: codes[i] === null ? null : descOf(i),
+        kwtsms_msg_id: msgIdOf(i),
+        points_charged: i === 0 ? result['points-charged'] || 0 : 0,
+        balance_after: balance,
+        api_response_raw: result
+      });
+    });
+
+    logger.error('sms-engine.send', `Send not confirmed: ${result.description}`, { recipients: unique.length });
+
+    return {
+      success: false,
+      unconfirmed: true,
+      error: UNCONFIRMED_TEXT,
+      errorCode: 'UNKNOWN_OUTCOME',
+      sent: codes.filter(c => c === null).length,
+      rejected,
+      duplicatesRemoved: duplicateCount
+    };
+  }
 
   // 11. Process result and create log entries
   if (result.result === 'OK' || result.result === 'PARTIAL') {
@@ -202,8 +273,10 @@ async function send(portalId, recipients, message, senderId, options = {}) {
       updateBalance(portalId, balanceAfter);
     }
 
-    // Log successful send for each recipient
-    for (const phone of unique) {
+    // Log each recipient by the result of its own batch
+    const firstOk = codes.indexOf(null);
+    unique.forEach((phone, i) => {
+      const ok = codes[i] === null;
       smsLog.createLog({
         hubspot_portal_id: portalId,
         hubspot_contact_id: contactId,
@@ -212,14 +285,16 @@ async function send(portalId, recipients, message, senderId, options = {}) {
         sender_id: senderId || settings.sender_id,
         source,
         test_mode: settings.test_mode,
-        status: 'sent',
-        kwtsms_result: result.result,
-        kwtsms_msg_id: result['msg-id'] || (result['msg-ids'] ? result['msg-ids'][0] : null),
-        points_charged: result['points-charged'] || 0,
+        status: ok ? 'sent' : 'failed',
+        kwtsms_result: ok ? result.result : 'ERROR',
+        kwtsms_msg_id: msgIdOf(i),
+        kwtsms_error_code: codes[i],
+        kwtsms_error_desc: ok ? null : descOf(i),
+        points_charged: i === firstOk ? result['points-charged'] || 0 : 0, // the total of the whole send, once
         balance_after: balanceAfter,
         api_response_raw: result
       });
-    }
+    });
 
     logger.info('sms-engine.send', `Send completed: ${result.result}`, {
       msgId: result['msg-id'] || result['msg-ids'],
@@ -232,7 +307,7 @@ async function send(portalId, recipients, message, senderId, options = {}) {
       success: true,
       result: result.result,
       msgId: result['msg-id'] || result['msg-ids'],
-      sent: unique.length,
+      sent: codes.filter(c => c === null).length,
       pointsCharged: result['points-charged'] || 0,
       balanceAfter,
       rejected,
@@ -244,12 +319,13 @@ async function send(portalId, recipients, message, senderId, options = {}) {
   const errorInfo = getErrorInfo(result.code);
 
   // Update balance if it's a balance error
+  if (result.code === 'ERR003') setLoginRefused(portalId, true);
   if (isBalanceError(result.code)) {
     updateBalance(portalId, 0);
   }
 
   // Log failed send
-  for (const phone of unique) {
+  for (const [i, phone] of unique.entries()) {
     smsLog.createLog({
       hubspot_portal_id: portalId,
       hubspot_contact_id: contactId,
@@ -260,8 +336,8 @@ async function send(portalId, recipients, message, senderId, options = {}) {
       test_mode: settings.test_mode,
       status: 'failed',
       kwtsms_result: 'ERROR',
-      kwtsms_error_code: result.code,
-      kwtsms_error_desc: result.description,
+      kwtsms_error_code: codes[i],
+      kwtsms_error_desc: descOf(i),
       api_response_raw: result
     });
   }
@@ -315,7 +391,9 @@ async function loginAndSync(portalId, username, password) {
   // Verify credentials
   const [ok, balance, err] = await sms.verify();
   if (!ok) {
-    return { success: false, error: err || 'Invalid credentials' };
+    // The library names its environment variables in this text
+    const refused = /^Authentication error/.test(err || '');
+    return { success: false, refused, error: refused ? 'Wrong API username or password. Your API login is not your mobile number.' : err || 'Could not check the API login. Please try again.' };
   }
 
   // Fetch sender IDs
@@ -335,6 +413,7 @@ async function loginAndSync(portalId, username, password) {
     coverage,
     last_sync: new Date().toISOString()
   });
+  setLoginRefused(portalId, false);
 
   const logger = createLogger(portalId);
   logger.info('sms-engine.loginAndSync', 'Gateway connected successfully', {

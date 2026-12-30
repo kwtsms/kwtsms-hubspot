@@ -25,9 +25,9 @@ router.get('/', (req, res) => {
 
   res.json({
     gateway: {
-      connected: Boolean(settings && settings.kwtsms_username !== ''),
+      connected: Boolean(settings && settings.kwtsms_username !== '' && !settings.login_refused),
       enabled: settings?.gateway_enabled || false,
-      testMode: settings?.test_mode || true,
+      testMode: settings ? settings.test_mode : true,
       balance: settings?.balance || 0,
       senderId: settings?.sender_id || 'KWT-SMS',
       availableSenderIds: settings?.available_sender_ids || [],
