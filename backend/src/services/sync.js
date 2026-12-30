@@ -15,6 +15,7 @@ const { getDatabase } = require('../config/database');
 const { decrypt } = require('../config/encryption');
 const { updateBalance, updateSenderIds, updateCoverage, setLoginRefused } = require('../models/settings');
 const { getAccessToken } = require('./hubspot');
+const { deletePortalData } = require('../models/portal');
 const { createLogger } = require('./logger');
 
 /**
@@ -99,12 +100,40 @@ async function isUninstalled(portalId) {
   }
 }
 
+const KEEP_DAYS = 30;
+
+/**
+ * A client who removes the app inside HubSpot expects the data to go: delete it 30 days after the
+ * first sync that finds the app removed. A new install in that time keeps it (saveTokens clears the date).
+ * @returns {Promise<Set<string>>} portals where the app is not installed
+ */
+async function deleteRemovedPortals(now = Date.now()) {
+  const db = getDatabase();
+  const removed = new Set();
+  for (const row of db.prepare('SELECT hubspot_portal_id AS id, removed_at FROM oauth_tokens').all()) {
+    try {
+      if (!(await isUninstalled(row.id))) continue;
+      removed.add(row.id);
+      if (!row.removed_at) {
+        db.prepare('UPDATE oauth_tokens SET removed_at = ? WHERE hubspot_portal_id = ?').run(new Date(now).toISOString(), row.id);
+      } else if (now - Date.parse(row.removed_at) >= KEEP_DAYS * 86400000) {
+        deletePortalData(row.id);
+        console.log(`Portal ${row.id}: app removed ${KEEP_DAYS} days ago, stored data deleted`);
+      }
+    } catch (e) {
+      console.error(`Removal check failed for portal ${row.id}: ${e.message}`);
+    }
+  }
+  return removed;
+}
+
 /**
  * Run daily sync for all configured portals.
  * @returns {Promise<{ synced: number, failed: number }>}
  */
-async function syncAll() {
+async function syncAll(now = Date.now()) {
   const db = getDatabase();
+  const removed = await deleteRemovedPortals(now);
   const portals = db.prepare(`
     SELECT hubspot_portal_id, kwtsms_username, kwtsms_password
     FROM settings
@@ -116,7 +145,7 @@ async function syncAll() {
 
   for (const portal of portals) {
     try {
-      if (await isUninstalled(portal.hubspot_portal_id)) {
+      if (removed.has(portal.hubspot_portal_id)) {
         console.log(`Daily sync skipped for portal ${portal.hubspot_portal_id}: the app is not installed there`);
         continue;
       }

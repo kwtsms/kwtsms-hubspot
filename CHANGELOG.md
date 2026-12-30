@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app asks for one permission only: read contacts.
 - A failed SMS shows as failed in the workflow history. A connection problem is tried again for up to one hour.
 - The Sender ID in the workflow action is a text field.
+- When you remove the app inside HubSpot, your stored data is deleted after 30 days. Install it again before that and it is kept.
 
 ### Fixed
 - HubSpot access is renewed when it ends, so the phone property field works after the first 30 minutes.
