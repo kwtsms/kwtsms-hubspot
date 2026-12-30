@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When you remove the app inside HubSpot, your stored data is deleted after 30 days. Install it again before that and it is kept.
 
 ### Fixed
-- Send SMS on the contact card is active while you type; before, it stayed grey until you left the message field.
+- Send SMS on the contact card works with one click right after typing; before, it stayed grey until you left the message field.
 - HubSpot access is renewed when it ends, so the phone property field works after the first 30 minutes.
 - A repeated request from the contact card sends one SMS.
 - Sending works again right after you buy credits.

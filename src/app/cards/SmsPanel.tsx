@@ -21,7 +21,7 @@ import {
   EmptyState,
   LoadingSpinner
 } from '@hubspot/ui-extensions';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 const API = 'https://hspot.kwtsms.com/api/card/contact/';
 // Signs the user in through HubSpot, then opens the settings page
@@ -49,6 +49,8 @@ function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
   const [history, setHistory] = useState<any[]>([]);
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
+  // A click on Send right after typing arrives before the new state, so the send reads the text from here
+  const form = useRef({ phone: '', message: '' });
   const [sending, setSending] = useState(false);
   const url = API + context.crm.objectId;
 
@@ -56,7 +58,10 @@ function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
     loadData();
     // Fill in the contact's number; the field stays empty when it cannot be read, or when the user typed first
     readContact(['mobilephone', 'phone'])
-      .then((c) => setPhone((typed) => typed || c.mobilephone || c.phone || ''))
+      .then((c) => {
+        form.current.phone = form.current.phone || c.mobilephone || c.phone || '';
+        setPhone(form.current.phone);
+      })
       .catch(() => {});
   }, []);
 
@@ -76,6 +81,11 @@ function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
   }
 
   async function handleSend() {
+    const { phone, message } = form.current;
+    if (!phone || !message) {
+      sendAlert({ type: 'warning', message: 'Enter the phone number and the message.' });
+      return;
+    }
     setSending(true);
     // HubSpot repeats a lost request once: the same id sends one SMS
     const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
@@ -87,6 +97,7 @@ function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
           type: 'success',
           message: gateway.testMode ? 'SMS sent in test mode, it is not delivered' : 'SMS sent'
         });
+        form.current.message = '';
         setMessage('');
       } else {
         sendAlert({ type: 'danger', message: data.error || 'Failed to send SMS' });
@@ -138,16 +149,14 @@ function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
             label="Phone Number"
             name="phone"
             value={phone}
-            onInput={(val: string) => setPhone(val)}
-            onChange={(val: string) => setPhone(val)}
+            onChange={(val: string) => { form.current.phone = val; setPhone(val); }}
             placeholder="965XXXXXXXX"
           />
           <TextArea
             label="Message"
             name="message"
             value={message}
-            onInput={(val: string) => setMessage(val)}
-            onChange={(val: string) => setMessage(val)}
+            onChange={(val: string) => { form.current.message = val; setMessage(val); }}
             placeholder="Enter your SMS message..."
           />
           <Text variant="microcopy">
@@ -156,7 +165,7 @@ function SmsPanel({ context, sendAlert, readContact }: SmsPanelProps) {
           <Button
             variant="primary"
             onClick={handleSend}
-            disabled={sending || !phone || !message}
+            disabled={sending}
           >
             {sending ? 'Sending...' : 'Send SMS'}
           </Button>
